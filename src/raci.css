@@ -170,3 +170,10 @@
   .rx-name{padding:6px 4px}
 }
 @media print{.rx-filters,.rx-selbar,.rx-assign-btn,.rx-act,.rx-act-h{display:none}.raci-scroll{max-height:none;overflow:visible}}
+
+/* Work item code (T-9, T-10...): always on one line, never squeezed by the name next to it, and the same width for every
+   code so the names line up. Same for the type badge and the status dot, and in the phone card view. */
+.rx-wi-cell .mono,.rx-wi-top .mono{flex:none;white-space:nowrap;min-width:4.4ch;font-variant-numeric:tabular-nums}
+.rx-wi-cell>.tb,.rx-wi-cell>.rx-sdot{flex:none}
+.rx-wi-cell .rx-name{flex:1 1 0;min-width:0;overflow-wrap:anywhere}
+
