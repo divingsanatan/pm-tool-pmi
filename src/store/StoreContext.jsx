@@ -6,6 +6,7 @@ import { stampDone } from '../lib/tasks';
 import { addActivity, autoEvents, diffProject, statusSnapshot } from '../lib/activity';
 import { supabase } from '../lib/supabase';
 import { claimInvites, createCloud, fetchCloud, markSynced, newSyncState, pushCloud, workspaceFromRows } from '../lib/cloud';
+import { fetchCloudLight } from '../lib/cloudLight';
 import { NO_ACCESS, canEdit, roleOf } from '../lib/access';
 import { CloudImport, Splash } from '../components/CloudScreens';
 
@@ -161,6 +162,8 @@ export function StoreProvider({ children, cloud }) {
   // 20 s check backs it up in case a connection drops). When another device has saved a newer revision and this device has
   // nothing unsaved, the newer data is loaded. This device's own screen position (nav) is kept. If this device has unsaved edits
   // the normal revision guard in pushCloud decides, and the "changed in another tab or device" bar appears.
+  // To keep bandwidth low, each check first asks only for the revision numbers (a few bytes, fetchCloudLight) and downloads the
+  // full project data (fetchCloud) only when a revision or this person's access has actually changed.
   useEffect(() => {
     if (!isCloud || status !== 'ready') return undefined;
     let off = false, wait = null;
@@ -172,18 +175,24 @@ export function StoreProvider({ children, cloud }) {
     const pull = async () => {
       if (off || halted.current) return;
       try {
+        const light = await fetchCloudLight(supabase, userId);
+        if (off) return;
+        if (!light.rows.length) {
+          if (!light.access.admin) setStatus('noaccess'); // removed from every project
+          return;
+        }
+        const st = sync.current.projects;
+        const roleSame = JSON.stringify(light.access) === JSON.stringify(acc.current);
+        const same = roleSame && light.rows.length === Object.keys(st).length && light.rows.every((r) => st[r.id] && st[r.id].rev === r.rev);
+        if (same) return; // nothing changed anywhere: nothing more to download
+        if (!clean()) {
+          wait = setTimeout(pull, 1500); // this device is saving or has unsaved edits: look again in a moment
+          return;
+        }
         const { rows, navRow, access: a } = await fetchCloud(supabase, userId);
         if (off) return;
         if (!rows.length) {
           if (!a.admin) setStatus('noaccess'); // removed from every project
-          return;
-        }
-        const st = sync.current.projects;
-        const roleSame = JSON.stringify(a) === JSON.stringify(acc.current);
-        const same = roleSame && rows.length === Object.keys(st).length && rows.every((r) => st[r.id] && st[r.id].rev === r.rev);
-        if (same) return;
-        if (!clean()) {
-          wait = setTimeout(pull, 1500); // this device is saving or has unsaved edits: look again in a moment
           return;
         }
         const w = workspaceFromRows(rows, navRow);
