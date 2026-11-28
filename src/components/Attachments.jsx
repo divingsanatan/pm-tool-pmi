@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Modal, useUI } from './UI';
 import { useAttachments } from '../store/useAttachments';
 import { ACCEPT, TYPES_TEXT, extOf, fmtSize, kindOf, urlOf } from '../lib/attachments';
@@ -35,7 +36,8 @@ function Lightbox({ att, onClose }) {
   const k = kindOf(att.type);
   const { url, err } = useAttUrl(att);
   const dl = useAttUrl(att, k === 'doc', true); // documents cannot be shown here: they download under their own name
-  return (
+  // Drawn straight on the page (not inside the work item drawer), so the drawer can never squeeze or cut it off.
+  return createPortal(
     <Modal title={att.name} onClose={onClose} wide="xl">
       <div className="att-view">
         {k === 'doc' ? (
@@ -49,7 +51,8 @@ function Lightbox({ att, onClose }) {
         {fmtSize(att.size)}{att.by ? ' · added by ' + att.by : ''}{att.on ? ' on ' + fdate(att.on) : ''}
         {k !== 'doc' && url && <> · <a href={url} target="_blank" rel="noopener noreferrer">Open in a new tab</a></>}
       </p>
-    </Modal>
+    </Modal>,
+    document.body
   );
 }
 
