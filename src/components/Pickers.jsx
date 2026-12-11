@@ -1,4 +1,5 @@
 import { useStore } from '../store/StoreContext';
+import { tabAllowed } from '../lib/access';
 import { useTasks } from '../store/useTasks';
 import { useUI } from './UI';
 import Menu from './Menu';
@@ -12,7 +13,7 @@ export { TagChip };
 
 // Several stakeholders can be assigned to one work item
 export function AssigneeMenu({ task, className = 'x ass-btn', label, size = 24 }) {
-  const { S, setNav } = useStore();
+  const { S, setNav, role } = useStore();
   const tk = useTasks();
   const ids = task.assignees || [];
   const items = S.people.filter((p) => !p.left || ids.includes(p.id)).map((p) => {
@@ -24,9 +25,10 @@ export function AssigneeMenu({ task, className = 'x ass-btn', label, size = 24 }
   items.push(
     { sep: true },
     { label: 'Clear all', disabled: !ids.length, onClick: () => tk.patch(task.id, { assignees: [] }) },
-    { label: 'Manage stakeholders…', onClick: () => setNav({ view: 'project', tab: 'people' }) }
+    tabAllowed(role, 'people') && { label: 'Manage stakeholders…', onClick: () => setNav({ view: 'project', tab: 'people' }) }
   );
-  return <Menu className={className} label={label || <AvatarStack names={ids.map((id) => nameOf(S, id))} size={size} />} title="Assignees" items={items} />;
+  const shown = items.filter(Boolean);
+  return <Menu className={className} label={label || <AvatarStack names={ids.map((id) => nameOf(S, id))} size={size} />} title="Assignees" items={shown} />;
 }
 
 export function PriorityMenu({ task, className = 'x ass-btn' }) {

@@ -8,7 +8,7 @@ import { PRIORITIES, allTags, cleanTag, findTask, hasTag, statusesOf, tagColor }
 import { useTags } from '../store/useTags';
 import { TagAdder } from './Tags';
 import { fdate } from '../lib/dates';
-import { canSeeBudget } from '../lib/access';
+import { canSeeBudget, tabAllowed } from '../lib/access';
 import { useCrLinks } from '../store/useCrLinks';
 import { crMenuItems } from './CrLinks';
 
@@ -65,8 +65,8 @@ export default function BulkBar({ ids, container, onDone }) {
   const assigneeItems = people.concat([
     { sep: true },
     { label: 'Clear all assignees', onClick: () => tk.patchMany(ids, { assignees: [] }) },
-    { label: 'Manage stakeholders…', onClick: () => setNav({ view: 'project', tab: 'people' }) },
-  ]);
+    tabAllowed(role, 'people') && { label: 'Manage stakeholders…', onClick: () => setNav({ view: 'project', tab: 'people' }) },
+  ].filter(Boolean));
   // bulk tagging: a tag is on for all (tick), some, or none of the selected work items; one click sets it on all, or takes it off all
   const tagItems = allTags(S).map((g) => {
     const has = tasks.filter((t) => hasTag(t, g)).length;
