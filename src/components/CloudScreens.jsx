@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import Logo from './Logo.jsx';
-import { APP_NAME, CONTACT_EMAIL } from '../lib/brand.js';
+import { PUBLIC_NAME, CONTACT_EMAIL } from '../lib/brand.js';
 import '../landing.css';
 
 const page = { minHeight: '100vh', display: 'grid', placeItems: 'center', padding: 20 };
@@ -51,12 +51,12 @@ export function Login({ onSignIn, onGoogle }) {
 
   return (
     <div className="landing">
-      <header className="landing-top"><Logo size={30} />{APP_NAME}</header>
+      <header className="landing-top"><Logo size={30} />{PUBLIC_NAME}</header>
       <main className="landing-main">
         <section className="landing-hero">
           <h1>Project management for teams that run in sprints</h1>
           <p className="lead">
-            {APP_NAME} is a web app for planning and tracking projects. Teams plan sprints, follow progress against schedule and budget,
+            {PUBLIC_NAME} is a web app for planning and tracking projects. Teams plan sprints, follow progress against schedule and budget,
             and keep their RACI, RAID log, stakeholders and change requests in one place.
           </p>
           <ul className="landing-feats">
@@ -87,7 +87,7 @@ export function Login({ onSignIn, onGoogle }) {
         </form>
       </main>
       <footer className="landing-foot">
-        <span>© {new Date().getFullYear()} {APP_NAME}</span>
+        <span>© {new Date().getFullYear()} {PUBLIC_NAME}</span>
         <a href="/privacy">Privacy Policy</a>
         <a href="/terms">Terms of Service</a>
         <a href={'mailto:' + CONTACT_EMAIL}>Contact</a>
