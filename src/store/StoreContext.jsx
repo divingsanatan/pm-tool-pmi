@@ -7,6 +7,7 @@ import { addActivity, autoEvents, diffProject, statusSnapshot } from '../lib/act
 import { supabase } from '../lib/supabase';
 import { claimInvites, createCloud, fetchCloud, markSynced, newSyncState, pushCloud, workspaceFromRows } from '../lib/cloud';
 import { fetchCloudLight } from '../lib/cloudLight';
+import { mergeProject } from '../lib/merge';
 import { NO_ACCESS, canEdit, roleOf } from '../lib/access';
 import { CloudImport, Splash } from '../components/CloudScreens';
 
@@ -120,11 +121,34 @@ export function StoreProvider({ children, cloud }) {
     }
     busy.current = true;
     try {
+      let mergedAny = false;
       do {
         again.current = false;
-        await pushCloud(supabase, sync.current, userId, latest.current, acc.current);
+        const merged = await pushCloud(supabase, sync.current, userId, latest.current, acc.current);
+        if (merged.length) {
+          mergedAny = true;
+          // Someone else saved the same project at the same time: both sets of edits are now saved. Show the merged project,
+          // keeping any edit made here while the save was running.
+          const adopt = (w) => {
+            const next = { ...w, projects: w.projects.slice() };
+            merged.forEach((m) => {
+              const k = next.projects.findIndex((x) => x.id === m.id);
+              if (k < 0) return;
+              const cur = next.projects[k];
+              if (JSON.stringify(cur) === JSON.stringify(m.sent)) next.projects[k] = m.data;
+              else {
+                const mp = mergeProject(m.sent, cur, m.data);
+                normalize(mp);
+                next.projects[k] = mp;
+              }
+            });
+            return next;
+          };
+          latest.current = adopt(latest.current);
+          setW(adopt);
+        }
       } while (again.current);
-      setSaved('Saved to cloud');
+      setSaved(mergedAny ? 'Saved to cloud (merged with edits from another person)' : 'Saved to cloud');
     } catch (e) {
       if (e && e.conflict) {
         halted.current = true;
@@ -161,7 +185,7 @@ export function StoreProvider({ children, cloud }) {
   // Live sync: every device sees changes made on another one. Supabase Realtime announces a change to a project row (and a
   // 20 s check backs it up in case a connection drops). When another device has saved a newer revision and this device has
   // nothing unsaved, the newer data is loaded. This device's own screen position (nav) is kept. If this device has unsaved edits
-  // the normal revision guard in pushCloud decides, and the "changed in another tab or device" bar appears.
+  // they are saved first: pushCloud sees the newer revision and merges both sets of edits (lib/merge.js).
   // To keep bandwidth low, each check first asks only for the revision numbers (a few bytes, fetchCloudLight) and downloads the
   // full project data (fetchCloud) only when a revision or this person's access has actually changed.
   useEffect(() => {
@@ -345,7 +369,7 @@ export function StoreProvider({ children, cloud }) {
       {children}
       {conflict && (
         <div role="alert" style={{ position: 'fixed', left: 0, right: 0, bottom: 0, zIndex: 50, padding: '12px 16px', background: 'var(--bad-bg)', color: 'var(--bad)', display: 'flex', gap: 12, alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap', borderTop: '1px solid var(--bad)' }}>
-          <span>This workspace was changed in another tab or device. Your latest edits here are not saved. Reload to get the newest version.</span>
+          <span>This project was deleted or your access to it changed on another device, so your latest edits here could not be saved. Reload to get the current version.</span>
           <button className="btn" onClick={() => window.location.reload()}>Reload</button>
         </div>
       )}
