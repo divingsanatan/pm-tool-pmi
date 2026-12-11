@@ -53,6 +53,9 @@ export function Login({ onSignIn, onGoogle }) {
         <input style={input} type="password" autoComplete="current-password" placeholder="Password" value={password} onChange={(e) => setPassword(e.target.value)} required aria-label="Password" />
         <button className="btn primary" type="submit" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
         {err && <div className="msg" style={{ color: 'var(--bad)' }}>{err}</div>}
+        <div className="msg" style={{ textAlign: 'center' }}>
+          By signing in you agree to the <a href="/terms">Terms of Service</a> and <a href="/privacy">Privacy Policy</a>.
+        </div>
       </form>
     </div>
   );
