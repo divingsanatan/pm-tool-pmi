@@ -5,6 +5,10 @@ import { hasValidDates } from '../lib/offdays';
 import { DAY, fdate, pd, today } from '../lib/dates';
 import { kf, money, pc } from '../lib/format';
 import { inPlan, projectEvm } from '../lib/calc';
+import { canSeeBudget } from '../lib/access';
+import { isDoneStatus, statusPct } from '../lib/tasks';
+import { leafTasks } from '../lib/hier';
+import MyWork from '../components/MyWork';
 import { projectCapacity } from '../lib/capacity';
 import { raidJump } from '../lib/deps';
 import { burnSeries, changeMix, costByElement, dueWork, eacScenarios, flowSeries, indexTrend, peopleLoad, raidMix, riskMatrix, riskSeries, scheduleHealth, spiFinish, sprintPerformance, statusMix, velocity, weeklyLoad } from '../lib/insights';
@@ -26,8 +30,20 @@ const Card = ({ title, hint, children, tools }) => (
 const COL = { pv: 'var(--c-pv)', ev: 'var(--c-ev)', ac: 'var(--c-ac)', good: 'var(--good)', warn: 'var(--warn)', bad: 'var(--bad)', acc: 'var(--accent)' };
 
 /* ---------------------------------------------------------------- Progress */
+// share of a sprint's planned hours that is done (used instead of earned value for people who do not see the budget)
+function hoursDone(S, sp) {
+  let all = 0, done = 0;
+  leafTasks(sp.tasks).forEach((t) => {
+    const h = Number(t.effort) || 0;
+    all += h;
+    done += h * (t.status && isDoneStatus(S, t.status) ? 1 : statusPct(S, t.status) || 0);
+  });
+  return all > 0 ? done / all : 0;
+}
+
 export function ProgressSection() {
-  const { S } = useStore();
+  const { S, role } = useStore();
+  const money$ = canSeeBudget(role); // schedule index, SPI/CPI and earned value come from the budget: Admins and PMs only
   const asOf = today();
   const [spId, setSpId] = useState('');
   const [mode, setMode] = useState('up');
@@ -54,8 +70,8 @@ export function ProgressSection() {
       : { l: 'Finish at this pace', v: whole && whole.finish ? fdate(whole.finish) : '–', s: whole && whole.finish ? slipTxt : 'Needs some finished work', c: slip > 7 ? COL.bad : slip > 0 ? COL.warn : undefined },
     mc ? { l: 'Safe finish (P80)', v: mc.p80 ? fdate(mc.p80) : 'Beyond 2 years', s: mc.p80 ? '8 in 10 futures finish by then' : 'At the pace seen so far', c: mc.p80 && slipOf(mc.p80) > 14 ? COL.bad : undefined }
       : { l: 'Safe finish (P80)', v: '–', s: whole && whole.samples < 3 ? 'Needs 3 weeks of finished work (' + whole.samples + ' so far)' : 'Needs finished work' },
-    { l: 'Finish by schedule index', v: fin ? fdate(fin.forecastEnd) : '–', s: fin ? 'SPI ' + pc(fin.spi, 0) + ': ' + (fin.slipDays > 0 ? fin.slipDays + ' days late' : fin.slipDays < 0 ? Math.abs(fin.slipDays) + ' days early' : 'on time') : 'Needs earned value' },
-  ];
+    money$ && { l: 'Finish by schedule index', v: fin ? fdate(fin.forecastEnd) : '–', s: fin ? 'SPI ' + pc(fin.spi, 0) + ': ' + (fin.slipDays > 0 ? fin.slipDays + ' days late' : fin.slipDays < 0 ? Math.abs(fin.slipDays) + ' days early' : 'on time') : 'Needs earned value' },
+  ].filter(Boolean);
 
   let burn = null;
   if (B) {
@@ -103,6 +119,7 @@ export function ProgressSection() {
   const lateN = due.late.length;
   return (
     <div className="dc-sec">
+      <MyWork />
       <Big items={tiles} />
       <Card title="Burn-up and burn-down" hint="How much work is done against how much there is, day by day, in hours."
         tools={(
@@ -141,28 +158,28 @@ export function ProgressSection() {
             </>
           ) : <Empty>No sprint has planned hours yet.</Empty>}
         </Card>
-        <Card title="Schedule and cost index trend" hint="SPI and CPI each week. Above 1.0 is ahead of plan and under budget.">
+        {money$ && <Card title="Schedule and cost index trend" hint="SPI and CPI each week. Above 1.0 is ahead of plan and under budget.">
           {trend ? (
             <>
               <TimeChart ms={trend.ms} series={[{ name: 'SPI (schedule)', color: COL.ev, values: trend.spi }, { name: 'CPI (cost)', color: COL.ac, values: trend.cpi }]} yMax={Math.min(3, Math.max(1.5, Math.ceil(Math.max(0, ...trend.spi.filter((v) => v != null), ...trend.cpi.filter((v) => v != null)) * 2) / 2))} refs={[{ y: 1, label: 'On plan', color: COL.good }]} fmt={(v) => (Math.round(v * 100) / 100).toString()} label="SPI and CPI by week" w={470} height={250} />
               <Legend items={[{ name: 'SPI (schedule)', color: COL.ev }, { name: 'CPI (cost)', color: COL.ac }]} />
             </>
           ) : <Empty>Needs a plan and some earned value.</Empty>}
-        </Card>
+        </Card>}
       </div>
 
-      <Card title="Sprint roadmap" hint="Each sprint on the calendar. The dark fill is the share of its work that is done; the line is today.">
+      <Card title="Sprint roadmap" hint={'Each sprint on the calendar. The dark fill is the share of its ' + (money$ ? 'budget earned' : 'planned hours done') + '; the line is today.'}>
         {spr.length ? (
           <div className="dc-road">
             {spr.map((sp) => {
               const p = perf.find((x) => x.id === sp.id);
-              const done = p && p.budget > 0 ? Math.min(1, p.ev / p.budget) : 0;
+              const done = money$ ? (p && p.budget > 0 ? Math.min(1, p.ev / p.budget) : 0) : hoursDone(S, sp);
               const a = pos(pd(sp.start)), w = pos(pd(sp.end) + DAY) - a;
               return (
                 <div key={sp.id} className="dc-road-r">
                   <b style={{ fontSize: 13 }}>{sp.name}</b>
                   <div className="dc-road-t">
-                    <div className="dc-road-b" style={{ left: a + '%', width: w + '%' }} title={fdate(sp.start) + ' to ' + fdate(sp.end) + ' · ' + pc(done, 0) + ' of its budget earned'}><i style={{ width: done * 100 + '%' }} /><span>{pc(done, 0)}</span></div>
+                    <div className="dc-road-b" style={{ left: a + '%', width: w + '%' }} title={fdate(sp.start) + ' to ' + fdate(sp.end) + ' · ' + pc(done, 0) + (money$ ? ' of its budget earned' : ' of its planned hours done')}><i style={{ width: done * 100 + '%' }} /><span>{pc(done, 0)}</span></div>
                     {pd(asOf) >= lo && pd(asOf) <= hi && <div className="dc-road-today" style={{ left: pos(pd(asOf)) + '%' }} title="Today" />}
                   </div>
                 </div>
@@ -265,7 +282,8 @@ export function ResourcesSection() {
 
 /* ------------------------------------------------------------ Risk & change */
 export function RiskSection() {
-  const { S, setNav } = useStore();
+  const { S, setNav, role } = useStore();
+  const money$ = canSeeBudget(role); // reserves and change requests are Admin and PM data
   const R = useMemo(() => riskMatrix(S), [S]);
   const RS = useMemo(() => riskSeries(S, today()), [S]);
   const [rm, setRm] = useState('rating');
@@ -278,9 +296,9 @@ export function RiskSection() {
   const tiles = [
     { l: 'Open risks', v: R.open, s: R.unrated ? R.unrated + ' not rated yet' : 'All rated' },
     { l: 'High risks', v: high, s: 'Score 15 or more', c: high ? COL.bad : undefined },
-    { l: 'Risk exposure (EMV)', v: money(R.emvTotal), s: R.contingency > 0 ? pc(covered, 0) + ' of the contingency reserve' : 'No contingency reserve', c: covered > 1 ? COL.bad : covered > 0.75 ? COL.warn : undefined },
-    { l: 'Change requests open', v: C.pendingN, s: C.pendingN ? 'Cost ' + money(C.costPending) + ' · ' + C.daysPending + ' days if approved' : 'Nothing waiting' },
-  ];
+    { l: 'Risk exposure (EMV)', v: money(R.emvTotal), s: !money$ ? 'Probability × cost of open risks' : R.contingency > 0 ? pc(covered, 0) + ' of the contingency reserve' : 'No contingency reserve', c: covered > 1 ? COL.bad : covered > 0.75 ? COL.warn : undefined },
+    money$ && { l: 'Change requests open', v: C.pendingN, s: C.pendingN ? 'Cost ' + money(C.costPending) + ' · ' + C.daysPending + ' days if approved' : 'Nothing waiting' },
+  ].filter(Boolean);
   return (
     <div className="dc-sec">
       <Big items={tiles} />
@@ -288,7 +306,7 @@ export function RiskSection() {
         <Card title="Probability and impact matrix" hint="Open risks by how likely and how damaging they are. Tap a risk to open it.">
           {R.open ? <RiskGrid cells={R.cells} onPick={goRaid} /> : <Empty>No open risks. Add them in the RAID log.</Empty>}
         </Card>
-        <Card title="Biggest risk exposures" hint="Expected monetary value: probability × cost. The line is the contingency reserve.">
+        <Card title="Biggest risk exposures" hint={'Expected monetary value: probability × cost.' + (money$ ? ' The line is the contingency reserve.' : '')}>
           {R.emv.length ? (
             <HBars max={Math.max(R.contingency, R.emvTotal, ...R.emv.map((x) => x.v)) * 1.05} mark={R.contingency > 0 ? R.contingency : undefined} markLabel="Contingency reserve"
               rows={[{ label: 'All open risks', sub: R.emv.length + ' with an EMV', parts: [{ v: R.emvTotal, color: covered > 1 ? COL.bad : COL.warn, title: money(R.emvTotal) }], text: money(R.emvTotal) }].concat(R.emv.slice(0, 6).map((x) => ({ label: x.r.id, sub: x.r.desc ? (x.r.desc.length > 26 ? x.r.desc.slice(0, 25) + '…' : x.r.desc) : '', parts: [{ v: x.v, color: COL.acc, title: money(x.v) }], text: money(x.v) })))} label="Risk exposure" />
@@ -324,14 +342,14 @@ export function RiskSection() {
           <BarChart stacked cats={mix.map((m) => ({ label: m.type === 'Dependency' ? 'Dependencies' : m.type + 's', values: [m.open, m.overdue, m.closed], colors: [COL.acc, COL.bad, COL.pv] }))} series={[{ name: 'Open', color: COL.acc }, { name: 'Overdue', color: COL.bad }, { name: 'Closed', color: COL.pv }]} fmt={fmtNum} label="RAID items by type" w={470} height={250} />
           <Legend items={[{ name: 'Open', color: COL.acc }, { name: 'Overdue', color: COL.bad }, { name: 'Closed', color: COL.pv }]} />
         </Card>
-        <Card title="Change requests" hint="Where each request is in the change process.">
+        {money$ && <Card title="Change requests" hint="Where each request is in the change process.">
           {C.total ? (
             <>
               <BarChart cats={C.rows.map((r) => ({ label: r.status, values: [r.n] }))} series={[{ name: 'Requests', color: COL.acc }]} fmt={fmtNum} label="Change requests by status" height={220} w={470} />
               <p className="dc-note">Implemented so far: <b>{money(C.costDone)}</b> and <b>{C.daysDone} days</b>. Waiting for a decision: <b>{money(C.costPending)}</b> and <b>{C.daysPending} days</b>.</p>
             </>
           ) : <Empty>No change requests yet.</Empty>}
-        </Card>
+        </Card>}
       </div>
 
       <Card title="Schedule logic and critical path" hint="From the dependencies between work items.">
