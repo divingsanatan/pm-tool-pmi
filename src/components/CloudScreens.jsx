@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import Logo from './Logo.jsx';
 
 const page = { minHeight: '100vh', display: 'grid', placeItems: 'center', padding: 20 };
 const card = { width: '100%', maxWidth: 380, display: 'flex', flexDirection: 'column', gap: 12 };
@@ -40,7 +41,7 @@ export function Login({ onSignIn, onGoogle }) {
   return (
     <div style={page}>
       <form className="panel" style={card} onSubmit={submit}>
-        <h1>Sprint Control</h1>
+        <h1 style={{ display: 'flex', alignItems: 'center', gap: 10 }}><Logo size={32} />Sprint Control</h1>
         <div className="sub">Sign in to open your workspace.</div>
         {onGoogle && (
           <>

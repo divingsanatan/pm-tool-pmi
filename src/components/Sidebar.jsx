@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import Logo from './Logo.jsx';
 import { useStore } from '../store/StoreContext';
 import { useUI } from './UI';
 import Menu from './Menu';
@@ -109,7 +110,7 @@ export default function Sidebar({ onNavigate }) {
   return (
     <aside className="sb" aria-label="Projects and sprints">
       <div className="sb-head">
-        <span className="sb-logo" aria-hidden="true">S</span>
+        <Logo className="sb-logo" />
         <span className="sb-ws">Sprint Control</span>
         {isAdmin && <button className="btn icon" onClick={addProject} title="New project" aria-label="New project">+</button>}
       </div>
