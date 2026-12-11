@@ -4,6 +4,7 @@ import { supabase } from '../lib/supabase';
 import { myWork } from '../lib/myWork';
 import { fdate, today } from '../lib/dates';
 import { pc } from '../lib/format';
+import { canManageMembers } from '../lib/access';
 
 // Which stakeholder the signed-in person is, per project. Found through the directory email (my_people, migration 0012);
 // otherwise the person picks themselves once, kept in this browser.
@@ -26,18 +27,23 @@ const writePick = (pid, v) => { try { if (v) localStorage.setItem(pickKey(pid), 
 const PACE = { good: ['On pace', 'var(--good)'], warn: ['A little behind', 'var(--warn)'], bad: ['Behind', 'var(--bad)'] };
 
 export default function MyWork() {
-  const { S, setNav } = useStore();
+  const { S, setNav, role } = useStore();
+  const manager = canManageMembers(role); // Admins and PMs may look at anyone's work, including people who never sign in
   const [auto, setAuto] = useState(() => (linked ? linked[S.id] || '' : ''));
   const [pick, setPick] = useState(() => readPick(S.id));
+  const [viewAs, setViewAs] = useState('');
   useEffect(() => {
     let off = false;
     setPick(readPick(S.id));
+    setViewAs('');
     fetchLinked().then((m) => { if (!off) setAuto(m[S.id] || ''); });
     return () => { off = true; };
   }, [S.id]);
 
   const people = S.people.filter((p) => p.name);
-  const me = (auto && people.some((p) => p.id === auto) && auto) || (pick && people.some((p) => p.id === pick) && pick) || '';
+  const self = (auto && people.some((p) => p.id === auto) && auto) || (pick && people.some((p) => p.id === pick) && pick) || '';
+  const me = (manager && viewAs && people.some((p) => p.id === viewAs) && viewAs) || self;
+  const others = !!me && me !== self;
   const asOf = today();
   const M = useMemo(() => myWork(S, me, asOf), [S, me, asOf]);
   const choose = (v) => { writePick(S.id, v); setPick(v); };
@@ -47,10 +53,18 @@ export default function MyWork() {
     <section className="card">
       <div className="row sp" style={{ alignItems: 'flex-start' }}>
         <div>
-          <h2 style={{ margin: 0 }}>{me ? 'My work · ' + name : 'My work'}</h2>
-          <p className="hint" style={{ margin: '4px 0 12px' }}>Your own work items in this project, in hours. Shared items count by your share.</p>
+          <h2 style={{ margin: 0 }}>{!me ? 'My work' : others ? 'Work of ' + name : 'My work · ' + name}</h2>
+          <p className="hint" style={{ margin: '4px 0 12px' }}>{others ? name + '’s work items in this project, in hours. Shared items count by their share.' : 'Your own work items in this project, in hours. Shared items count by your share.'}</p>
         </div>
-        {!auto && people.length > 0 && (
+        {people.length > 0 && (manager ? (
+          <label className="row" style={{ gap: 6, fontSize: 13 }}>
+            <span className="msg">View as</span>
+            <select value={me} onChange={(e) => setViewAs(e.target.value === self ? '' : e.target.value)} aria-label="Whose work to show">
+              {!self && <option value="">Choose…</option>}
+              {people.map((p) => (<option key={p.id} value={p.id}>{p.id === self ? p.name + ' (me)' : p.name}</option>))}
+            </select>
+          </label>
+        ) : !auto && (
           <label className="row" style={{ gap: 6, fontSize: 13 }}>
             <span className="msg">I am</span>
             <select value={me} onChange={(e) => choose(e.target.value)} aria-label="Which stakeholder are you">
@@ -58,11 +72,11 @@ export default function MyWork() {
               {people.map((p) => (<option key={p.id} value={p.id}>{p.name}</option>))}
             </select>
           </label>
-        )}
+        ))}
       </div>
 
-      {!me && <p className="msg" style={{ margin: 0 }}>Choose who you are to see your own progress. This is kept in this browser only.</p>}
-      {me && M && !M.total && <p className="msg" style={{ margin: 0 }}>No work items in the sprints are assigned to you yet.</p>}
+      {!me && <p className="msg" style={{ margin: 0 }}>{manager ? 'Choose a person to see their progress.' : 'Choose who you are to see your own progress. This is kept in this browser only.'}</p>}
+      {me && M && !M.total && <p className="msg" style={{ margin: 0 }}>No work items in the sprints are assigned to {others ? name : 'you'} yet.</p>}
       {me && M && M.total > 0 && (
         <>
           <div className="dc-big">
