@@ -1,5 +1,4 @@
-import { useEffect, useState } from 'react';
-import MembersPanel from './MembersPanel';
+import { useEffect } from 'react';
 import { ReportButton } from './ReportDialog';
 import { ROLE_LABEL, canManageMembers, canSeeBudget, tabAllowed } from '../lib/access';
 import { leftWithWork } from '../lib/people';
@@ -21,7 +20,6 @@ export const TABS = [
 
 export default function Header() {
   const { S, nav, setNav, role, cloud } = useStore();
-  const [members, setMembers] = useState(false);
   const title = S.meta.name || 'Project';
 
   useEffect(() => {
@@ -41,11 +39,9 @@ export default function Header() {
         </div>
         <div className="row">
           {cloud && <span className={'pill ' + (role === 'viewer' ? 'neutral' : 'good')} title="Your role on this project">{ROLE_LABEL[role]}</span>}
-          {cloud && canManageMembers(role) && <button className="btn" onClick={() => setMembers(true)}>People</button>}
           <ReportButton />
         </div>
       </div>
-      {members && <MembersPanel onClose={() => setMembers(false)} />}
       {canManageMembers(role) && leftWithWork(S).length > 0 && (
         <div className="msg lateTxt" role="status" style={{ margin: '6px 0' }}>
           {leftWithWork(S).map((x) => x.p.name + ' (' + x.n + ' open)').join(', ')} left the project but still own open work. <button className="btn" onClick={() => setNav({ tab: 'people' })}>Reassign on Stakeholders</button>

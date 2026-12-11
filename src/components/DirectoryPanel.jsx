@@ -152,9 +152,9 @@ export default function DirectoryPanel({ onClose }) {
   };
 
   const del = (d) =>
-    ui.ask({
+    hasAccess(d) ? setMsg('Set every project to “No login” for ' + d.name + ' first, then delete them.') : ui.ask({
       title: 'Delete from the directory?',
-      body: '“' + d.name + '” is deleted from the directory only. They stay on the projects they are already in, no longer linked' + (hasAccess(d) ? ', and keep their login access until you change it in each project’s People list.' : '.'),
+      body: '“' + d.name + '” is deleted from the directory only. They stay on the projects they are already in, no longer linked.',
       confirm: 'Delete',
       danger: true,
       onConfirm: async () => {

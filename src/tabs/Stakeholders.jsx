@@ -69,7 +69,7 @@ export default function Stakeholders() {
         else p.people.push({ id: uid(), dirId: d.id, name: d.name, role: d.role, cap: 1, rate: 0, joined: todayIso() });
       });
       setSel(''); setName(''); setRole('');
-      setMsg(d.email ? d.name + ' is added. To let them sign in to this project, use People at the top right.' : '');
+      setMsg(d.email ? d.name + ' is added. To let them sign in to this project, an Admin sets their login in the Stakeholder directory.' : '');
       loadDir();
     } catch (e) {
       setMsg('Could not add: ' + (e.message || 'unknown error'));
@@ -161,7 +161,7 @@ export default function Stakeholders() {
                   {p.left ? (
                     <>
                       {openAssigned(S, p.id).length > 0 && <button className="btn" onClick={() => setReassign(p)}>Reassign {openAssigned(S, p.id).length} open</button>}{' '}
-                      <button className="btn" onClick={() => update((s) => { delete s.people.find((x) => x.id === p.id).left; })} title="Mark as back on the project. Add their login again in People.">Rejoined</button>{' '}
+                      <button className="btn" onClick={() => update((s) => { delete s.people.find((x) => x.id === p.id).left; })} title="Mark as back on the project. An Admin can give them their login again in the Stakeholder directory.">Rejoined</button>{' '}
                     </>
                   ) : (
                     <button className="btn" onClick={() => setLeaving(p)}>Left the project</button>
@@ -206,7 +206,7 @@ function LeftDialog({ person, S, cloud, onClose, onConfirm }) {
         const a = await supabase.from('project_invites').delete().eq('project_id', S.id).eq('email', em);
         const b = await supabase.from('project_members').delete().eq('project_id', S.id).ilike('email', em);
         if (a.error || b.error) {
-          setErr('Could not switch off their login: ' + (a.error || b.error).message + ' Ask an Admin to remove them in People.');
+          setErr('Could not switch off their login: ' + (a.error || b.error).message + ' Ask an Admin to set them to “No login” in the Stakeholder directory.');
           setBusy(false);
           return;
         }
