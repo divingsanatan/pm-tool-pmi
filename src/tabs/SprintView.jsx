@@ -143,7 +143,7 @@ function Row({ t, depth, kidList, expanded, onToggle, ctx, wbs }) {
         )}
         <TypeMenu task={t} size={16} />
         <StatusMenu task={t} />
-        <NameInput t={t} focus={focus} bold={parent} done={done} keys={keys} wrap={ctx.wrap}>
+        <NameInput t={t} onOpen={() => onOpen(t.id)} focus={focus} bold={parent} done={done} keys={keys} wrap={ctx.wrap}>
           <span className="tags-inline"><TagMenu task={t} inline max={99} /><CrLink kind="tasks" id={t.id} inline /></span>
         </NameInput>
         <ItemMarks t={t} />
@@ -161,7 +161,8 @@ function Row({ t, depth, kidList, expanded, onToggle, ctx, wbs }) {
           <Cell value={t.start} type="date" cls="w-date" label="Start date" hi={t.due || undefined} disabled={milestone} onCommit={(v) => tk.patch(t.id, { start: v })} />
         )}
       </div>
-      <div className="c-due">
+      <div className={'c-due' + (datesRolled ? ' rolled' : '')}>
+        {!datesRolled && (() => { const d = parent && t.ownDue !== undefined ? t.ownDue : t.due; return <span className={'due-m' + (late ? ' late' : '') + (d ? '' : ' none')}>{d ? fdate(d) : 'No date'}</span>; })()}
         {datesRolled ? (
           <RollCell task={t} c={cc} kind="due" late={late} />
         ) : parent ? (

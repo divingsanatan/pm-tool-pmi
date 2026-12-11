@@ -4,6 +4,8 @@ import Sidebar from './components/Sidebar';
 import { useStore } from './store/StoreContext';
 import SprintView from './tabs/SprintView';
 import OutsideBanner from './components/OutsideBanner';
+import MobileNav from './components/MobileNav';
+import Logo from './components/Logo';
 import { tabAllowed } from './lib/access';
 
 // Each screen is downloaded the first time it is opened, so the first load stays small. The sprint list is the usual landing page and loads with the app.
@@ -32,7 +34,7 @@ export default function App() {
       <div className="sb-bg" onClick={() => setSb(false)} />
       <div className="content">
         <div className="mbar">
-          <button className="btn icon" onClick={() => setSb(true)} aria-label="Open menu">☰</button>
+          <Logo className="mbar-logo" />
           <b>{S.meta.name}</b>
         </div>
         <Suspense fallback={<Loading />}>
@@ -55,6 +57,7 @@ export default function App() {
         )}
         </Suspense>
       </div>
+      <MobileNav onMenu={() => setSb(true)} onNavigate={() => { setSb(false); window.scrollTo(0, 0); }} />
     </div>
   );
 }

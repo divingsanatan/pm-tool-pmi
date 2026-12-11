@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { ReportButton } from './ReportDialog';
 import { ROLE_LABEL, canManageMembers, canSeeBudget, tabAllowed } from '../lib/access';
 import { leftWithWork } from '../lib/people';
@@ -26,6 +26,13 @@ export default function Header() {
     document.title = title + ' · Sprint Control';
   }, [title]);
 
+  // on a narrow screen the tab row scrolls sideways: keep the open tab in view
+  const tabsRef = useRef(null);
+  useEffect(() => {
+    const el = tabsRef.current && tabsRef.current.querySelector('[aria-selected="true"]');
+    if (el && el.scrollIntoView) el.scrollIntoView({ block: 'nearest', inline: 'center' });
+  }, [nav.tab]);
+
   const sub =
     (started(S) ? 'Week ' + curWeek(S) + ' of ' + nW(S) + ' · ' : 'Starts ' + fdate(S.meta.start) + ' · ') +
     fsh(pd(S.meta.start)) + ' – ' + fsh(lastDay(S)) + (canSeeBudget(role) ? ' · BAC ' + money(planBAC(S)) : '');
@@ -48,7 +55,7 @@ export default function Header() {
         </div>
       )}
       {role === 'viewer' && <div className="msg" role="status" style={{ margin: '6px 0' }}>You have view-only access to this project. Changes are not saved.</div>}
-      <nav className="tabs" role="tablist">
+      <nav className="tabs" role="tablist" ref={tabsRef}>
         {TABS.filter(([id]) => tabAllowed(role, id)).map(([id, label]) => (
           <button key={id} className="tab" role="tab" aria-selected={nav.tab === id} onClick={() => setNav({ tab: id })}>
             {label}

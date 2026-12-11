@@ -1,0 +1,85 @@
+/* ================= Phones: app shell, bottom navigation, compact sprint list =================
+   Pattern: a top bar that stays put, a bottom bar with the main places (thumb reach), list-first screens where a row is
+   one line of title and one line of key facts, and the full details opening as a full-screen sheet on tap.
+   Selectors start with .app so they win over the per-screen stylesheets loaded later. */
+
+.mnav{display:none}
+
+@media (max-width:860px){
+  /* top bar: stays on screen while scrolling */
+  .app .mbar{position:sticky;top:0;z-index:25;margin:0 calc(-1 * max(14px,env(safe-area-inset-left,0px)));padding:calc(8px + env(safe-area-inset-top,0px)) 14px 8px;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:saturate(1.4) blur(8px);-webkit-backdrop-filter:saturate(1.4) blur(8px);border-bottom:1px solid var(--line)}
+  .app .mbar b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .mbar-logo{width:24px;height:24px;flex:none}
+  .app .crumb{padding-top:10px}
+
+  /* bottom navigation */
+  .mnav{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));position:fixed;left:0;right:0;bottom:0;z-index:28;background:var(--surface);border-top:1px solid var(--line);padding:4px max(4px,env(safe-area-inset-right,0px)) max(4px,env(safe-area-inset-bottom,0px)) max(4px,env(safe-area-inset-left,0px));box-shadow:0 -4px 18px rgba(0,0,0,.06)}
+  .mn-b{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:52px;border:0;background:none;color:var(--muted);font:inherit;font-size:11px;font-weight:600;cursor:pointer;border-radius:10px;padding:4px 2px;min-width:0;-webkit-tap-highlight-color:transparent}
+  .mn-b span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .mn-b.on{color:var(--accent)}
+  .mn-b.on svg{background:var(--accent-soft);border-radius:999px;padding:2px 10px;box-sizing:content-box;margin:-2px 0}
+  .mn-b:disabled{opacity:.4}
+  .mn-b:active{background:var(--row)}
+  .app .content{padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}
+  /* the sidebar drawer and dialogs sit above the bar */
+  .app .sb{padding-bottom:env(safe-area-inset-bottom,0px)}
+
+  /* project tabs: one swipeable row with a fade showing there is more */
+  .app .tabs{scrollbar-width:none;-webkit-mask-image:linear-gradient(90deg,#000 85%,transparent);mask-image:linear-gradient(90deg,#000 85%,transparent);padding-right:24px}
+  .app .tabs::-webkit-scrollbar{display:none}
+  .app .vtabs{overflow-x:auto;scrollbar-width:none}
+  .app .vtabs::-webkit-scrollbar{display:none}
+  .app .vtab{white-space:nowrap}
+
+  /* keyboard and drag instructions mean nothing on a touch screen */
+  .app .wbs-help{display:none}
+
+  /* sprint and backlog health checks: three small tiles in one row instead of three full-width cards */
+  .app .s-cards{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:12px}
+  .app .s-card{flex-direction:column;align-items:flex-start;gap:4px;padding:8px 10px;border-radius:8px}
+  .app .s-card .s-ic{width:22px;height:22px;border-radius:6px;font-size:12px}
+  .app .s-card b{font-size:13px}
+  .app .s-card .msg{font-size:11.5px;line-height:1.3}
+
+  /* task details: a full-screen sheet with the close button always reachable */
+  .app .drawer,.drawer{width:100vw;border-left:0;padding-bottom:calc(24px + env(safe-area-inset-bottom,0px))}
+}
+
+/* phones: each work item is two short lines, as in mobile task apps. Tap the title for everything else. */
+@media (max-width:600px){
+  .app .tg.sp .tg-row:not(.tg-tot){padding:8px 2px;gap:2px 10px;min-height:0}
+  .app .tg.sp .tg-row>.tg-name{gap:6px}
+  .app .tg.sp .tg-sel,.app .tg.sp .w-exp.sp,.app .tg.sp .w-add,.app .tg.sp .tag-btn.inl.none{display:none}
+  .app .tg.sp .c-start,.app .tg.sp .c-eff,.app .tg.sp .c-pct,.app .tg.sp .c-st,.app .tg.sp .c-tags,.app .tg.sp .c-deps{display:none}
+  .app .tg.sp .nm-text{font-size:15.5px;line-height:1.35}
+  /* second line: who · due · priority · actions, indented under the title */
+  .app .tg.sp .tg-row:not(.sub) .c-ass{margin-left:26px}
+  .app .tg.sp .c-ass,.app .tg.sp .c-due,.app .tg.sp .c-pri{flex:0 0 auto;min-width:0}
+  .app .tg.sp .c-due .c,.app .tg.sp .c-due .w-date{border-color:transparent;background:transparent;padding:2px 0;min-height:0;width:auto;min-width:0;max-width:150px;font-size:16px;color:var(--muted)}
+  .app .tg.sp .c-due .w-date.od{color:var(--bad);font-weight:600}
+  .app .tg.sp .c-open{margin-left:auto}
+  .app .tg.sp .c-open .x{min-height:34px;min-width:34px}
+  .app .tg.sp .c-open .x[aria-label="Open details"]{display:none}
+  .app .tg.sp .ass-btn,.app .tg.sp .st-btn{min-width:32px;min-height:32px}
+  /* group headers: no select-all box */
+  .app .g-hd .tg-sel{display:none}
+  .app .tg.sp .tg-add{padding-left:2px}
+  .app .tg.sp .tg-tot{padding:10px 2px}
+
+  /* sprint toolbar: search on its own row, the menus share the next one */
+  .app .tools{gap:8px}
+}
+
+/* the due date as short text ("26 Oct") on phones; the date box is in the details sheet */
+.due-m{display:none}
+@media (max-width:600px){
+  .app .tg.sp .c-due:not(.rolled)>:not(.due-m){display:none}
+  .app .tg.sp .due-m{display:inline-flex;align-items:center;gap:4px;font-size:13.5px;color:var(--muted);white-space:nowrap}
+  .app .tg.sp .due-m::before{content:'';width:13px;height:13px;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect x='2' y='3' width='12' height='11' rx='2' fill='none' stroke='black' stroke-width='1.6'/%3E%3Cpath d='M2 7h12M5 1.5v3M11 1.5v3' stroke='black' stroke-width='1.6'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect x='2' y='3' width='12' height='11' rx='2' fill='none' stroke='black' stroke-width='1.6'/%3E%3Cpath d='M2 7h12M5 1.5v3M11 1.5v3' stroke='black' stroke-width='1.6'/%3E%3C/svg%3E") center/contain no-repeat}
+  .app .tg.sp .due-m.late{color:var(--bad);font-weight:600}
+  .app .tg.sp .due-m.none{opacity:.6}
+}
+@media (max-width:600px){
+  /* column headings mean nothing once rows are two-line cards */
+  .app .tg .tg-row.tg-h,.app .sp-hbar{display:none}
+}

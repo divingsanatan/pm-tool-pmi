@@ -4,7 +4,8 @@ import { useTasks } from '../store/useTasks';
 // The name of a work item. It reads as plain text that wraps onto as many lines as it needs (or is cut with … when "Wrap names" is off), with
 // the item's tags flowing right after it, as in ClickUp. Click it (or press Enter / F2 on it) to edit in place.
 // While editing: Enter adds a sibling below, Tab / Shift+Tab indent / outdent, Alt+Up / Down reorder, Esc cancels.
-export default function NameInput({ t, focus, bold, done, keys, wrap = true, children }) {
+// onOpen: on a phone, tapping the name opens the item's details (rename it there) instead of the small inline box
+export default function NameInput({ t, focus, bold, done, keys, wrap = true, onOpen, children }) {
   const tk = useTasks();
   const [v, setV] = useState(t.name);
   const [editing, setEditing] = useState(false);
@@ -87,7 +88,7 @@ export default function NameInput({ t, focus, bold, done, keys, wrap = true, chi
           tabIndex={0}
           title="Click to rename"
           aria-label={'Rename: ' + t.name}
-          onClick={() => setEditing(true)}
+          onClick={() => (onOpen && window.matchMedia('(max-width: 600px)').matches ? onOpen() : setEditing(true))}
           onKeyDown={(e) => { if (e.key === 'Enter' || e.key === 'F2') { e.preventDefault(); setEditing(true); } }}
         >{t.name}</span>
         {children}
