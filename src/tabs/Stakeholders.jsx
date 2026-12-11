@@ -150,11 +150,12 @@ export default function Stakeholders() {
       {msg && <p className="msg lateTxt" style={{ marginBottom: 8 }}>{msg}</p>}
       <div className="scroll">
         <table className="tbl rwd">
-          <thead><tr><th>Name</th><th>Role or title</th><th>Power (1–5)</th><th>Interest (1–5)</th><th>Engage</th><th className="r">Assigned work items</th><th className="r">RACI roles</th><th>Labour budget</th>{cloud && dir && <th>Login</th>}<th></th></tr></thead>
+          <thead><tr><th>Name</th>{cloud && dir && <th>Login</th>}<th>Role or title</th><th>Power (1–5)</th><th>Interest (1–5)</th><th>Engage</th><th className="r">Assigned work items</th><th className="r">RACI roles</th><th>Labour budget</th><th></th></tr></thead>
           <tbody>
             {S.people.map((p) => (
               <tr key={p.id} style={p.left ? { opacity: 0.6 } : undefined}>
                 <td data-l="Name"><WrapCell value={p.name} label="Stakeholder name" onCommit={(v) => rename(p, v)} />{p.left ? <span className="pill neutral" style={{ marginLeft: 8 }}>Left {shortDate(p.left)}</span> : p.joined ? <span className="msg" style={{ marginLeft: 8, fontSize: 12 }}>Joined {shortDate(p.joined)}</span> : null}</td>
+                {cloud && dir && <td data-l="Login"><LoginCell person={p} email={emailOf(p)} L={logins} onGive={setGiving} setMsg={setMsg} /></td>}
                 <td data-l="Role"><WrapCell value={p.role || ''} minWidth={180} placeholder="Role" label="Role or title" onCommit={(v) => update((s) => { s.people.find((x) => x.id === p.id).role = v.trim(); })} /></td>
                 <td data-l="Power">{scoreBox(p, 'power', 'Power')}</td>
                 <td data-l="Interest">{scoreBox(p, 'interest', 'Interest')}</td>
@@ -162,7 +163,6 @@ export default function Stakeholders() {
                 <td data-l="Assigned" className="r mono"><span className="cell">{tasks.filter((t) => (t.assignees || []).includes(p.id)).length}</span></td>
                 <td data-l="RACI roles" className="r mono"><span className="cell">{tasks.filter((t) => t.raci && t.raci[p.id]).length}</span></td>
                 <td data-l="Labour budget"><span className="cell msg">{S.team.some((t) => t.person === p.id) ? 'Included' : '–'}</span></td>
-                {cloud && dir && <td data-l="Login"><LoginCell person={p} email={emailOf(p)} L={logins} onGive={setGiving} setMsg={setMsg} /></td>}
                 <td data-l="" className="st-actions">
                   {p.left ? (
                     <>
