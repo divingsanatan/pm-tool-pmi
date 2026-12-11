@@ -243,7 +243,7 @@ export default function BacklogView() {
         <div className="row s-meta">
           <span className="chip-d">{c.tasks.length} item{c.tasks.length === 1 ? '' : 's'}</span>
           <span className="chip-d mono">{hrsf(totalH)} h</span>
-          <span className={'chip-d' + (missing ? ' warnc' : '')}>{missing} not est</span>
+          <span className={'chip-d' + (missing ? ' warnc' : '')} style={{ padding: '0 10px' }} title="Work items with no effort (hours) entered">{missing ? missing + (missing === 1 ? ' item' : ' items') + ' without effort' : 'All items estimated'}</span>
         </div>
       </div>
       <p className="hint" style={{ marginBottom: 12 }}>Work items that are not planned yet. They have no status or dates until you move them into a sprint.</p>

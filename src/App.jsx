@@ -1,20 +1,23 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import Header from './components/Header';
 import Sidebar from './components/Sidebar';
 import { useStore } from './store/StoreContext';
-import Dashboard from './tabs/Dashboard';
-import Timeline from './tabs/Timeline';
-import Activity from './tabs/Activity';
-import Budget from './tabs/Budget';
-import Raci from './tabs/Raci';
-import Stakeholders from './tabs/Stakeholders';
-import Raid from './tabs/Raid';
-import Change from './tabs/Change';
 import SprintView from './tabs/SprintView';
-import DraftSprint from './tabs/DraftSprint';
-import BacklogView from './tabs/BacklogView';
 import OutsideBanner from './components/OutsideBanner';
 import { tabAllowed } from './lib/access';
+
+// Each screen is downloaded the first time it is opened, so the first load stays small. The sprint list is the usual landing page and loads with the app.
+const Dashboard = lazy(() => import('./tabs/Dashboard'));
+const Timeline = lazy(() => import('./tabs/Timeline'));
+const Activity = lazy(() => import('./tabs/Activity'));
+const Budget = lazy(() => import('./tabs/Budget'));
+const Raci = lazy(() => import('./tabs/Raci'));
+const Stakeholders = lazy(() => import('./tabs/Stakeholders'));
+const Raid = lazy(() => import('./tabs/Raid'));
+const Change = lazy(() => import('./tabs/Change'));
+const DraftSprint = lazy(() => import('./tabs/DraftSprint'));
+const BacklogView = lazy(() => import('./tabs/BacklogView'));
+const Loading = () => <div className="msg" style={{ padding: 24 }}>Loading…</div>;
 
 const VIEWS = { dash: Dashboard, time: Timeline, budget: Budget, people: Stakeholders, raci: Raci, raid: Raid, change: Change, activity: Activity };
 
@@ -32,6 +35,7 @@ export default function App() {
           <button className="btn icon" onClick={() => setSb(true)} aria-label="Open menu">☰</button>
           <b>{S.meta.name}</b>
         </div>
+        <Suspense fallback={<Loading />}>
         {nav.view === 'draft' ? (
           <div className="wrap" key={S.id + ':draft:' + nav.draftId}>
             <DraftSprint />
@@ -49,6 +53,7 @@ export default function App() {
             </main>
           </div>
         )}
+        </Suspense>
       </div>
     </div>
   );
