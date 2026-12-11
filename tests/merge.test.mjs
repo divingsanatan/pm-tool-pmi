@@ -116,12 +116,57 @@ function fakeDb(rows) {
     };
     return api;
   };
-  return { db, sb: { from: () => q() } };
+  // the database functions of migration 0010, with the same revision guard
+  const rpc = async (name, a) => {
+    const r = db.get(a && a.pid);
+    if (name === 'load_project') return { data: r ? [{ id: r.id, rev: r.rev, data: structuredClone(r.data) }] : [], error: null };
+    if (name === 'save_project') {
+      if (!r || r.rev !== a.expected_rev) return { data: null, error: null };
+      Object.assign(r, { data: structuredClone(a.d), name: a.d.meta.name, rev: r.rev + 1 });
+      if (a.pos != null) r.position = a.pos;
+      return { data: r.rev, error: null };
+    }
+    return { data: null, error: { code: 'PGRST202', message: 'Could not find the function' } };
+  };
+  return { db, sb: { from: () => q(), rpc } };
+}
+
+// The same database before migration 0010: the functions do not exist yet
+function oldDb(rows) {
+  const f = fakeDb(rows);
+  f.sb.rpc = async () => ({ data: null, error: { code: 'PGRST202', message: 'Could not find the function public.save_project' } });
+  return f;
 }
 
 test('two devices saving at once: the second merges instead of failing', async () => {
   const p = base();
   const { db, sb } = fakeDb([{ id: p.id, position: 0, name: p.meta.name, data: p, rev: 1 }]);
+  const acc = { admin: true, roles: {} };
+  const devA = newSyncState(), devB = newSyncState();
+  const wA = { projects: [structuredClone(p)], nav: W0.nav };
+  const wB = { projects: [structuredClone(p)], nav: W0.nav };
+  markSynced(devA, wA, [{ id: p.id, rev: 1, position: 0 }]);
+  markSynced(devB, wB, [{ id: p.id, rev: 1, position: 0 }]);
+  devA.nav = devB.nav = JSON.stringify(W0.nav);
+  const [x, y] = allTasks(p);
+  task(wA.projects[0], x.id).name = 'from A';
+  task(wB.projects[0], y.id).name = 'from B';
+
+  const mA = await pushCloud(sb, devA, 'u', wA, acc);
+  assert.equal(mA.length, 0);
+  const mB = await pushCloud(sb, devB, 'u', wB, acc); // A saved first: B's revision is stale
+  assert.equal(mB.length, 1);
+  const row = db.get(p.id);
+  assert.equal(row.rev, 3);
+  assert.equal(task(row.data, x.id).name, 'from A');
+  assert.equal(task(row.data, y.id).name, 'from B');
+  assert.equal(devB.projects[p.id].rev, 3);
+  assert.equal(task(mB[0].data, x.id).name, 'from A'); // B's screen gets A's edit
+});
+
+test('before migration 0010 the same save still works through the table', async () => {
+  const p = base();
+  const { db, sb } = oldDb([{ id: p.id, position: 0, name: p.meta.name, data: p, rev: 1 }]);
   const acc = { admin: true, roles: {} };
   const devA = newSyncState(), devB = newSyncState();
   const wA = { projects: [structuredClone(p)], nav: W0.nav };

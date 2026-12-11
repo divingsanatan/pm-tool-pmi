@@ -236,7 +236,12 @@ export function StoreProvider({ children, cloud }) {
       clearTimeout(wait);
       wait = setTimeout(pull, 400);
     };
-    const ch = supabase.channel('pm-sync-' + userId).on('postgres_changes', { event: '*', schema: 'public', table: 'projects' }, soon).subscribe();
+    // project_revs (migration 0010) is readable by every role; projects itself only by Admins and Project Managers. Listening to both
+    // keeps live updates working before and after that migration.
+    const ch = supabase.channel('pm-sync-' + userId)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'project_revs' }, soon)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'projects' }, soon)
+      .subscribe();
     const poll = setInterval(() => document.visibilityState === 'visible' && pull(), 20000);
     const vis = () => document.visibilityState === 'visible' && pull();
     document.addEventListener('visibilitychange', vis);
