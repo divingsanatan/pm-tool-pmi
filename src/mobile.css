@@ -80,3 +80,11 @@
   /* the column-heading bar sticks just under the top bar */
   .app .sp-hbar{top:calc(41px + env(safe-area-inset-top,0px))}
 }
+/* Name column width on phones: roomy at rest; once the rows are swiped sideways it shrinks to a narrow label
+   (name only, two lines) so the other columns get most of the screen. Swiping back to the start restores it. */
+.app .sp-list{--nm-w:min(250px,56vw)}
+.app .sp-list.slid{--nm-w:min(132px,34vw)}
+.app .sp-list.slid .tg.sp.phone{min-width:calc(var(--tg-min) - 120px)}
+.app .sp-list.slid .tg.sp.phone .tg-name .type-btn,.app .sp-list.slid .tg.sp.phone .tg-name .st-btn,.app .sp-list.slid .tg.sp.phone .tg-name .tg-exp,.app .sp-list.slid .tg.sp.phone .tags-inline,.app .sp-list.slid .tg.sp.phone .subc,.app .sp-list.slid .tg.sp.phone .marks{display:none}
+.app .sp-list.slid .tg.sp.phone .nm-line{font-size:13px;padding:2px 2px}
+.app .sp-list.slid .tg.sp.phone .tg-name{box-shadow:4px 0 8px -4px rgba(0,0,0,.25)}

@@ -493,6 +493,7 @@ export default function SprintView() {
   const last = useRef(null); // last clicked id, for shift-click range selection
   const hbar = useRef(null); // the sticky column-heading bar of the list
   const lbody = useRef(null); // the rows of the list (scrolls sideways when the columns need more room than the screen has)
+  const [slid, setSlid] = useState(false); // phone: the rows are swiped sideways, so the pinned Name column shrinks to leave room for the others
 
   const ui = useUI();
   // "Filter by tag" in a tag's editor sets the Tag filter of the open sprint
@@ -766,7 +767,7 @@ export default function SprintView() {
       ) : view === 'list' ? (
         <>
         <p className="msg wbs-help">Click a name to edit it · Enter adds an item below · Tab / Shift+Tab indent and outdent · Alt+↑ / ↓ reorder · drag ⋮⋮ to reorder or drop onto an item to nest, or (grouped by Status) drop into another status group to change its status · click a Status to change it · Σ values add up from the child items.</p>
-        <div className="sp-list" style={lc.vars}>
+        <div className={'sp-list' + (lc.phone && slid ? ' slid' : '')} style={lc.vars}>
           <div
             className="sp-hbar"
             ref={hbar}
@@ -822,7 +823,7 @@ export default function SprintView() {
             </div>
           </div>
           </div>
-          <div className="sp-body" ref={lbody} onScroll={(e) => { if (hbar.current) hbar.current.scrollLeft = e.currentTarget.scrollLeft; }}>
+          <div className="sp-body" ref={lbody} onScroll={(e) => { const x = e.currentTarget.scrollLeft; if (hbar.current) hbar.current.scrollLeft = x; if ((x > 8) !== slid) setSlid(x > 8); }}>
           <div className={spCls}>
             {groups.map((g) => {
               const hide = shut[g.key];

@@ -88,13 +88,17 @@ export function useListCols() {
     rest.splice(after ? i + 1 : i, 0, id);
     save(rest);
   };
+  // on a phone the columns people check most come first, whatever order was chosen on a larger screen
+  const PHONE_ORDER = ['status', 'due', 'assignee', 'priority', 'progress', 'start', 'effort', 'deps'];
+  const rank = (id) => { const i = PHONE_ORDER.indexOf(id); return i < 0 ? 99 : i; };
   const moving = ids.filter((id) => id !== 'wbs');
+  if (phone) moving.sort((a, b) => rank(a) - rank(b));
   const colOf = (id) => LIST_COLS.find((c) => c.id === id);
   // grid: wbs (if shown), name, the other shown columns in order, actions. Cells are placed with CSS `order` (--o-<id>).
   const parts = [];
   let min = 64 + 40;
   if (ids.includes('wbs') && !phone) { parts.push('52px'); min += 56; }
-  if (phone) { parts.push('min(260px,58vw)'); min += 264; } else if (nameW) { parts.push(nameW + 'px'); min += nameW + 4; } else { parts.push('minmax(260px,1fr)'); min += 264; }
+  if (phone) { parts.push('var(--nm-w)'); min += 264; } else if (nameW) { parts.push(nameW + 'px'); min += nameW + 4; } else { parts.push('minmax(260px,1fr)'); min += 264; }
   // on a phone the date boxes use a 16px font (so iOS does not zoom in), so their columns get a little wider
   const wOf = (id) => colOf(id).w + (phone && (id === 'start' || id === 'due' || id === 'doneOn') ? 26 : 0);
   moving.forEach((id) => { parts.push(wOf(id) + 'px'); min += wOf(id) + 4; });
