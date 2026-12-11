@@ -549,6 +549,7 @@ export default function SprintView() {
   const groups = groupsOf(tops, by, S, !filtering);
   const view = nav.sprintView === 'wbs' ? 'list' : nav.sprintView; // the WBS view was merged into the list
   const maxDepth = lvl || Infinity;
+  const nFilters = (who !== 'all') + (ft !== 'all') + (fg !== 'all') + (view === 'list' && lvl !== 0);
   const wbsOf = new Map(flatTree(c.tasks).map((r) => [r.t.id, r.wbs]));
   const parentIds = c.tasks.filter((t) => (kids.get(t.id) || []).length).map((t) => t.id);
   const ask = (f) => setFocus({ ...f, n: Date.now() });
@@ -658,47 +659,71 @@ export default function SprintView() {
             </select>
           </label>
         )}
-        <label className="fld" style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-          Assignee
-          <select className="c" value={who} onChange={(e) => setWho(e.target.value)} style={{ width: 'auto' }}>
-            <option value="all">Everyone</option><option value="none">Unassigned</option>
-            {people.map((x) => (<option key={x.id} value={x.id}>{x.name}</option>))}
-          </select>
-        </label>
-        {view === 'list' && (
-          <>
-            <label className="fld" style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-              Type
-              <select className="c" value={ft} onChange={(e) => setFt(e.target.value)} style={{ width: 'auto' }} aria-label="Filter by type">
-                <option value="all">All types</option>
-                {typesOf(S).map((x) => (<option key={x.id} value={x.id}>{x.label}</option>))}
-              </select>
-            </label>
-            <label className="fld" style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-              Show
-              <select className="c" value={lvl} onChange={(e) => setLvl(parseInt(e.target.value, 10))} style={{ width: 'auto' }} aria-label="Levels to show">
-                <option value={0}>All levels</option><option value={1}>Level 1</option><option value={2}>Down to level 2</option><option value={3}>Down to level 3</option><option value={4}>Down to level 4</option>
-              </select>
-            </label>
-            <label className="fld" style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-              Tag
-              <select className="c" value={fg} onChange={(e) => setFg(e.target.value)} style={{ width: 'auto' }} aria-label="Filter by tag">
-                <option value="all">All tags</option><option value="none">No tags</option>
-                {allTags(S).map((g) => (<option key={g} value={g}>{g}</option>))}
-              </select>
-            </label>
-            <button className="btn" onClick={() => ui.openTags()} title="Rename, recolor and delete the project's tags">Manage tags</button>
-            <button className="btn" onClick={() => setExp(Object.fromEntries(parentIds.map((id) => [id, true])))}>Expand all</button>
-            <button className="btn" onClick={() => setExp(Object.fromEntries(parentIds.map((id) => [id, false])))}>Collapse all</button>
-          </>
-        )}
         <span style={{ flex: 1 }} />
-        {view === 'list' && <Menu className="btn" label="Columns ▾" title="Choose which columns the list shows" items={lc.items()} />}
+        <Menu
+          className={'btn' + (nFilters ? ' on-filter' : '')}
+          label={'Filters' + (nFilters ? ' · ' + nFilters + ' on' : '') + ' ▾'}
+          title="Filter the work items"
+          align="right"
+          items={[]}
+          footer={() => (
+            <div className="filter-pnl">
+              <label className="fld">Assignee
+                <select className="c" value={who} onChange={(e) => setWho(e.target.value)} aria-label="Filter by assignee">
+                  <option value="all">Everyone</option><option value="none">Unassigned</option>
+                  {people.map((x) => (<option key={x.id} value={x.id}>{x.name}</option>))}
+                </select>
+              </label>
+              <label className="fld">Type
+                    <select className="c" value={ft} onChange={(e) => setFt(e.target.value)} aria-label="Filter by type">
+                      <option value="all">All types</option>
+                      {typesOf(S).map((x) => (<option key={x.id} value={x.id}>{x.label}</option>))}
+                    </select>
+                  </label>
+              {view === 'list' && (
+                  <label className="fld">Show
+                    <select className="c" value={lvl} onChange={(e) => setLvl(parseInt(e.target.value, 10))} aria-label="Levels to show">
+                      <option value={0}>All levels</option><option value={1}>Level 1</option><option value={2}>Down to level 2</option><option value={3}>Down to level 3</option><option value={4}>Down to level 4</option>
+                    </select>
+                  </label>
+              )}
+                  <label className="fld">Tag
+                    <select className="c" value={fg} onChange={(e) => setFg(e.target.value)} aria-label="Filter by tag">
+                      <option value="all">All tags</option><option value="none">No tags</option>
+                      {allTags(S).map((g) => (<option key={g} value={g}>{g}</option>))}
+                    </select>
+                  </label>
+              <button className="btn" disabled={!nFilters} onClick={() => { setWho('all'); setFt('all'); setLvl(0); setFg('all'); }}>Clear filters</button>
+            </div>
+          )}
+        />
         {view === 'list' && (
-          <button className="chip" aria-pressed={lc.wrap} onClick={() => lc.setWrap(!lc.wrap)} title="Show long names on several lines instead of cutting them with …">Wrap names</button>
+          <Menu
+            className="btn"
+            label="View ▾"
+            title="Columns, wrapping and expanding"
+            align="right"
+            items={[
+              { label: 'Wrap names', active: lc.wrap, keepOpen: true, onClick: () => lc.setWrap(!lc.wrap) },
+              { label: 'Expand all', onClick: () => setExp(Object.fromEntries(parentIds.map((id) => [id, true]))) },
+              { label: 'Collapse all', onClick: () => setExp(Object.fromEntries(parentIds.map((id) => [id, false]))) },
+              { sep: true },
+              { label: 'Columns shown', disabled: true },
+              ...lc.items(),
+            ]}
+          />
         )}
-        {view === 'list' && <button className="btn" onClick={ui.openTypes} title="Add or edit work item types">Types</button>}
-        <button className="btn" onClick={ui.openStatuses} title="Add or edit task statuses">Statuses</button>
+        <Menu
+          className="btn"
+          label="Set up ▾"
+          title="Tags, work item types and statuses"
+          align="right"
+          items={[
+            view === 'list' && { label: 'Manage tags', onClick: () => ui.openTags() },
+            view === 'list' && { label: 'Work item types', onClick: ui.openTypes },
+            { label: 'Statuses', onClick: ui.openStatuses },
+          ].filter(Boolean)}
+        />
         <button className="btn primary" onClick={quickAdd}>+ Task</button>
       </div>
       )}
