@@ -149,6 +149,36 @@ export function buildDeps(S) {
 // A work item is "blocked" while a dependency that gates its start is not yet met
 export const isBlocked = (idx, id) => (idx.waiting.get(id) || []).some((e) => !e.ev.met && (e.dep.type === 'FS' || e.dep.type === 'SS' || !e.pred));
 
+/* ---------- status change check ---------- */
+// Which dependencies would a status change break? `ids` are the work items about to get `statusId`.
+// A link is reported when the change makes the successor start (FS, SS) or finish (FF, SF) while its predecessor has not yet
+// finished (FS, FF) or started (SS, SF). Predecessors that change in the same go count with their new status. A link that is
+// already broken before the change is not reported again. External dependencies are left out: they have no status.
+// Used for a warning the user can override, never a block.
+export function statusGate(S, ids, statusId) {
+  const set = new Set([].concat(ids));
+  const asIf = (t) => (t && set.has(t.id) ? { ...t, status: statusId } : t);
+  const out = [];
+  set.forEach((id) => {
+    const f = findTask(S, id);
+    if (!f || f.c.id === 'backlog') return;
+    const before = f.t;
+    const after = asIf(before);
+    (before.deps || []).forEach((dep) => {
+      if (!dep.pred) return;
+      const p = findTask(S, dep.pred);
+      if (!p) return;
+      const r = REL[dep.type] || REL.FS;
+      const pred = asIf(p.t);
+      const predOk = r.from === 'finish' ? finished(S, pred) : started(S, pred);
+      if (predOk) return;
+      const reach = (t) => (r.need === 'start' ? started(S, t) : finished(S, t));
+      if (reach(after) && !reach(before)) out.push({ succ: before, pred: p.t, dep, rel: r, text: label(before) + ' waits on ' + label(p.t) + ' (' + r.label.toLowerCase() + '), which ' + (r.from === 'finish' ? 'is not finished.' : 'has not started.') });
+    });
+  });
+  return out;
+}
+
 /* ---------- can this dependency be added? ---------- */
 // Returns an error text, or '' when it is fine. succId waits on predId (predId '' = external).
 export function checkAdd(S, succId, predId, extText = '') {
