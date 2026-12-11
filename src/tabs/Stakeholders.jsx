@@ -13,6 +13,7 @@ import CapacityCards from '../components/CapacityCards';
 import LeaveCalendar, { PeopleCapacity } from '../components/LeaveCalendar';
 import { SCORES, quadrantOf, scoreOf } from '../lib/stakeholderGrid';
 import { currentBaseline } from '../lib/change';
+import { GiveAccessDialog, LoginCell, OtherLogins, useLogins } from '../components/LoginAccess';
 
 const key = (x) => (x || '').trim().toLowerCase();
 
@@ -28,6 +29,8 @@ export default function Stakeholders() {
   const [dir, setDir] = useState(null); // the Admin's stakeholder directory (null while loading or when it is not available)
   const [sel, setSel] = useState('');
   const [busy, setBusy] = useState(false);
+  const [giving, setGiving] = useState(null); // stakeholder being given a login
+  const logins = useLogins();
   const NEW = '__new';
   const loadDir = useCallback(async () => {
     if (!cloud) return;
@@ -36,6 +39,8 @@ export default function Stakeholders() {
   }, [cloud]);
   useEffect(() => { loadDir(); }, [loadDir]);
   const tasks = allContainers(S).flatMap((c) => c.tasks);
+  const dirOf = (p) => (dir && p.dirId ? dir.find((d) => d.id === p.dirId) : null);
+  const emailOf = (p) => (dirOf(p) || {}).email || '';
   const taken = (n, exceptId) => S.people.some((p) => p.id !== exceptId && key(p.name) === key(n));
 
   const add = () => {
@@ -69,7 +74,7 @@ export default function Stakeholders() {
         else p.people.push({ id: uid(), dirId: d.id, name: d.name, role: d.role, cap: 1, rate: 0, joined: todayIso() });
       });
       setSel(''); setName(''); setRole('');
-      setMsg(d.email ? d.name + ' is added. To let them sign in to this project, an Admin sets their login in the Stakeholder directory.' : '');
+      setMsg(d.email ? d.name + ' is added. To let them sign in to this project, use Give access in the Login column.' : '');
       loadDir();
     } catch (e) {
       setMsg('Could not add: ' + (e.message || 'unknown error'));
@@ -145,7 +150,7 @@ export default function Stakeholders() {
       {msg && <p className="msg lateTxt" style={{ marginBottom: 8 }}>{msg}</p>}
       <div className="scroll">
         <table className="tbl rwd">
-          <thead><tr><th>Name</th><th>Role or title</th><th>Power (1–5)</th><th>Interest (1–5)</th><th>Engage</th><th className="r">Assigned work items</th><th className="r">RACI roles</th><th>Labour budget</th><th></th></tr></thead>
+          <thead><tr><th>Name</th><th>Role or title</th><th>Power (1–5)</th><th>Interest (1–5)</th><th>Engage</th><th className="r">Assigned work items</th><th className="r">RACI roles</th><th>Labour budget</th>{cloud && dir && <th>Login</th>}<th></th></tr></thead>
           <tbody>
             {S.people.map((p) => (
               <tr key={p.id} style={p.left ? { opacity: 0.6 } : undefined}>
@@ -157,11 +162,12 @@ export default function Stakeholders() {
                 <td data-l="Assigned" className="r mono"><span className="cell">{tasks.filter((t) => (t.assignees || []).includes(p.id)).length}</span></td>
                 <td data-l="RACI roles" className="r mono"><span className="cell">{tasks.filter((t) => t.raci && t.raci[p.id]).length}</span></td>
                 <td data-l="Labour budget"><span className="cell msg">{S.team.some((t) => t.person === p.id) ? 'Included' : '–'}</span></td>
+                {cloud && dir && <td data-l="Login"><LoginCell person={p} email={emailOf(p)} L={logins} onGive={setGiving} setMsg={setMsg} /></td>}
                 <td data-l="" className="st-actions">
                   {p.left ? (
                     <>
                       {openAssigned(S, p.id).length > 0 && <button className="btn" onClick={() => setReassign(p)}>Reassign {openAssigned(S, p.id).length} open</button>}{' '}
-                      <button className="btn" onClick={() => update((s) => { delete s.people.find((x) => x.id === p.id).left; })} title="Mark as back on the project. An Admin can give them their login again in the Stakeholder directory.">Rejoined</button>{' '}
+                      <button className="btn" onClick={() => update((s) => { delete s.people.find((x) => x.id === p.id).left; })} title="Mark as back on the project. Give them their login again in the Login column.">Rejoined</button>{' '}
                     </>
                   ) : (
                     <button className="btn" onClick={() => setLeaving(p)}>Left the project</button>
@@ -172,16 +178,19 @@ export default function Stakeholders() {
                 </td>
               </tr>
             ))}
-            {!S.people.length && (<tr className="empty-row"><td colSpan="9"><span className="cell msg">No stakeholders yet. Add the first one above.</span></td></tr>)}
+            {!S.people.length && (<tr className="empty-row"><td colSpan={cloud && dir ? 10 : 9}><span className="cell msg">No stakeholders yet. Add the first one above.</span></td></tr>)}
           </tbody>
         </table>
       </div>
+      {cloud && dir && logins.err && <p className="msg" style={{ color: 'var(--bad)' }}>{logins.err}</p>}
+      {cloud && dir && <OtherLogins emails={S.people.map(emailOf)} L={logins} setMsg={setMsg} />}
     </div>
+    {giving && <GiveAccessDialog person={giving} dirEntry={dirOf(giving)} dir={dir || []} onClose={() => setGiving(null)} onDone={(t) => { setMsg(t); loadDir(); logins.load(); }} />}
     <PowerInterestGrid />
     <PeopleCapacity />
     <WorkCalendar />
     <LeaveCalendar />
-    {leaving && <LeftDialog person={leaving} S={S} cloud={cloud} onClose={() => setLeaving(null)} onConfirm={(date, msg) => { update((s) => { s.people.find((x) => x.id === leaving.id).left = date; }); track('people', leaving.name + ' left the project on ' + shortDate(date) + (msg ? ' (' + msg + ')' : '')); }} />}
+    {leaving && <LeftDialog person={leaving} S={S} cloud={cloud} onClose={() => setLeaving(null)} onConfirm={(date, msg) => { update((s) => { s.people.find((x) => x.id === leaving.id).left = date; }); track('people', leaving.name + ' left the project on ' + shortDate(date) + (msg ? ' (' + msg + ')' : '')); logins.load(); }} />}
     {reassign && <ReassignDialog person={reassign} S={S} onClose={() => setReassign(null)} onConfirm={(to) => { update((s) => { openAssigned(s, reassign.id).forEach((t) => { const a = (t.assignees || []).filter((x) => x !== reassign.id); if (!a.includes(to)) a.push(to); t.assignees = a; }); }); track('people', 'Open work of ' + reassign.name + ' was reassigned to ' + ((S.people.find((x) => x.id === to) || {}).name || 'someone else')); }} />}
     </>
   );
@@ -206,7 +215,7 @@ function LeftDialog({ person, S, cloud, onClose, onConfirm }) {
         const a = await supabase.from('project_invites').delete().eq('project_id', S.id).eq('email', em);
         const b = await supabase.from('project_members').delete().eq('project_id', S.id).ilike('email', em);
         if (a.error || b.error) {
-          setErr('Could not switch off their login: ' + (a.error || b.error).message + ' Ask an Admin to set them to “No login” in the Stakeholder directory.');
+          setErr('Could not switch off their login: ' + (a.error || b.error).message + ' Remove it in the Login column instead.');
           setBusy(false);
           return;
         }
