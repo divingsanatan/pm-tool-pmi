@@ -100,7 +100,7 @@ export default function Dashboard() {
               As of {fdate(asOf)} · whole project · recalculated on every change
             </p>
           </div>
-          <span className={'pill lg ' + (noData ? 'neutral' : health)}>{hlabel}</span>
+          {money$ && <span className={'pill lg ' + (noData ? 'neutral' : health)}>{hlabel}</span>}
         </div>
       </section>
 
