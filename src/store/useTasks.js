@@ -8,7 +8,7 @@ import { cleanEffort, nz } from '../lib/format';
 import { DAY, fdate, pd } from '../lib/dates';
 import { blankCr, currentBaseline, sprintCrs } from '../lib/change';
 import { calendarOf, offDayInfo, workDaysAfter } from '../lib/offdays';
-import { deleteDepNote, depsOfDeleted, dropDepRaid, hasBaseline } from '../lib/deps';
+import { deleteDepNote, depsOfDeleted, dropDepRaid, hasBaseline, statusGate } from '../lib/deps';
 import { newLoadIssues } from '../lib/loadGuard';
 import { baselinedDates, clampDates, datePatchViolations, dateCrOf, gapWindow, hoursCrOf, hoursLocked, inWin, nextFreeDay, outsideBaseline, rollover, sane, sprintClash, sprintCovers, tasksOutside, windowOf } from '../lib/sprintGuard';
 
@@ -693,7 +693,7 @@ export function useTasks() {
         const S0 = sRef.current;
         const target = statusesOf(S0).find((x) => x.id === statusId);
         if (!target) return;
-        const apply = (set) =>
+        const write = (set) =>
           update((p) =>
             set.forEach((id) => {
               const f = findTask(p, id);
@@ -702,6 +702,18 @@ export function useTasks() {
               if (f.c.tasks.some((k) => k.parent === f.t.id)) pinStatus(f.c.tasks, f.t);
             })
           );
+        // Dependency warning (like ClickUp's): when the change would start or finish an item before its predecessor allows it,
+        // ask first. The user can go ahead anyway; the link then shows as a conflict in the Dependencies view, as before.
+        const apply = (set) => {
+          const hits = statusGate(sRef.current, set, statusId);
+          if (!hits.length) return void write(set);
+          const shown = hits.slice(0, 3).map((h) => h.text).join(' ');
+          const more = hits.length > 3 ? ' And ' + (hits.length - 3) + ' more.' : '';
+          withDecision({
+            text: shown + more + ' Set ' + (set.length === 1 ? 'it' : 'them') + ' to ' + target.label + ' anyway?',
+            actions: [{ label: 'Set to ' + target.label + ' anyway', primary: true, onClick: () => { clear(); write(set); } }],
+          });
+        };
         if (!target.done) {
           // Several items at once (bulk bar, a selection) going back to an open status: work that is already finished is not reopened
           // silently. A selection can still hold items from an earlier bulk change, so ask before finished work moves back.
@@ -983,8 +995,10 @@ export function useTasks() {
         });
         return id;
       },
-      // unfinished top-level items (with everything below them) move to another sprint or the Backlog
-      moveOpen(from, to) {
+      // unfinished top-level items (with everything below them) move to another sprint or the Backlog.
+      // `after` (optional) is applied to the sprint they leave in the same edit, e.g. { status: 'Done' }: if a check below
+      // stops the move, the sprint is not changed either.
+      moveOpen(from, to, after) {
         const S0 = sRef.current;
         const a0 = containerById(S0, from);
         const run = (p) => {
@@ -992,6 +1006,7 @@ export function useTasks() {
           const b = containerById(p, to);
           if (!a || !b || a === b) return;
           openRoots(p, a).forEach((t) => moveSubtree(p, t.id, b, false));
+          if (after) Object.assign(a, after);
         };
         if (to !== 'backlog' && guardHours(run, { cause: a0 ? openRoots(S0, a0).map((t) => t.id) : [] })) return;
         if (to !== 'backlog' && guardLoad(run, () => a0 && moveNote(previewMove(S0, openRoots(S0, a0).map((t) => t.id), to), to))) return;
