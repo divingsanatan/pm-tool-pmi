@@ -1,0 +1,90 @@
+/* ================= Phones: app shell, bottom navigation, compact sprint list =================
+   Pattern: a top bar that stays put, a bottom bar with the main places (thumb reach), list-first screens where a row is
+   one line of title and one line of key facts, and the full details opening as a full-screen sheet on tap.
+   Selectors start with .app so they win over the per-screen stylesheets loaded later. */
+
+.mnav{display:none}
+
+@media (max-width:860px){
+  /* top bar: stays on screen while scrolling */
+  .app .mbar{position:sticky;top:0;z-index:25;margin:0 calc(-1 * max(14px,env(safe-area-inset-left,0px)));padding:calc(8px + env(safe-area-inset-top,0px)) 14px 8px;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:saturate(1.4) blur(8px);-webkit-backdrop-filter:saturate(1.4) blur(8px);border-bottom:1px solid var(--line)}
+  .app .mbar b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .mbar-logo{width:24px;height:24px;flex:none}
+  .app .crumb{padding-top:10px}
+
+  /* bottom navigation */
+  .mnav{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));position:fixed;left:0;right:0;bottom:0;z-index:28;background:var(--surface);border-top:1px solid var(--line);padding:4px max(4px,env(safe-area-inset-right,0px)) max(4px,env(safe-area-inset-bottom,0px)) max(4px,env(safe-area-inset-left,0px));box-shadow:0 -4px 18px rgba(0,0,0,.06)}
+  .mn-b{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:52px;border:0;background:none;color:var(--muted);font:inherit;font-size:11px;font-weight:600;cursor:pointer;border-radius:10px;padding:4px 2px;min-width:0;-webkit-tap-highlight-color:transparent}
+  .mn-b span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .mn-b.on{color:var(--accent)}
+  .mn-b.on svg{background:var(--accent-soft);border-radius:999px;padding:2px 10px;box-sizing:content-box;margin:-2px 0}
+  .mn-b:disabled{opacity:.4}
+  .mn-b:active{background:var(--row)}
+  .app .content{padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}
+  /* the sidebar drawer and dialogs sit above the bar */
+  .app .sb{padding-bottom:env(safe-area-inset-bottom,0px)}
+
+  /* project tabs: one swipeable row with a fade showing there is more */
+  .app .tabs{scrollbar-width:none;-webkit-mask-image:linear-gradient(90deg,#000 85%,transparent);mask-image:linear-gradient(90deg,#000 85%,transparent);padding-right:24px}
+  .app .tabs::-webkit-scrollbar{display:none}
+  .app .vtabs{overflow-x:auto;scrollbar-width:none}
+  .app .vtabs::-webkit-scrollbar{display:none}
+  .app .vtab{white-space:nowrap}
+
+  /* keyboard and drag instructions mean nothing on a touch screen */
+  .app .wbs-help{display:none}
+
+  /* sprint and backlog health checks: three small tiles in one row instead of three full-width cards */
+  .app .s-cards{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:12px}
+  .app .s-card{flex-direction:column;align-items:flex-start;gap:4px;padding:8px 10px;border-radius:8px}
+  .app .s-card .s-ic{width:22px;height:22px;border-radius:6px;font-size:12px}
+  .app .s-card b{font-size:13px}
+  .app .s-card .msg{font-size:11.5px;line-height:1.3}
+
+  /* task details: a full-screen sheet with the close button always reachable */
+  .app .drawer,.drawer{width:100vw;border-left:0;padding-bottom:calc(24px + env(safe-area-inset-bottom,0px))}
+}
+
+/* Phones and small tablets: the sprint list stays a table. The Name column is pinned on the left and the other columns
+   (assignee, dates, priority, effort, progress, status...) scroll sideways next to it, with the heading bar following.
+   .phone is set by SprintView from lib/listCols usePhone(); the rules undo the older card layout for narrow screens. */
+.app .sp-list:has(.tg.sp.phone) .sp-hbar{display:block}
+.app .sp-list:has(.tg.sp.phone) .sp-body{overflow-x:auto;border:1px solid var(--line);border-top:0;border-radius:0 0 8px 8px;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
+.app .tg.sp.phone{min-width:var(--tg-min)}
+.app .tg.sp.phone .tg-row{display:grid;grid-template-columns:var(--tg-cols);grid-template-areas:none;align-items:center;gap:4px;padding:2px 4px;flex-wrap:nowrap}
+.app .tg.sp.phone .tg-row>*{grid-area:auto;margin-left:0;flex:none;min-width:0;padding-left:0}
+.app .tg.sp.phone .tg-row.sub{grid-template-columns:minmax(0,1fr)}
+.app .tg.sp.phone .tg-h{display:grid;padding:8px 4px}
+.app .tg.sp.phone .c-start,.app .tg.sp.phone .c-eff,.app .tg.sp.phone .c-pct,.app .tg.sp.phone .c-st,.app .tg.sp.phone .c-deps,.app .tg.sp.phone .c-tags{display:block}
+.app .tg.sp.phone .c-pct{display:flex}
+.app .tg.sp.phone .c-start .c,.app .tg.sp.phone .c-due .c,.app .tg.sp.phone .c-eff .c{font-size:16px;padding:4px 2px;width:100%;min-width:0}
+/* pinned Name column */
+.app .tg.sp.phone .tg-name{position:sticky;left:0;z-index:2;background:var(--bg);order:1;padding-right:6px;box-shadow:1px 0 0 var(--line);align-self:stretch;display:flex;align-items:center}
+.app .tg.sp.phone .tg-h .tg-name{background:var(--row);z-index:3}
+.app .tg.sp.phone .tg-tot .tg-name{background:var(--row)}
+.app .tg.sp.phone .tg-tot .tg-name .msg{display:none}
+.app .tg.sp.phone .tg-row.sel .tg-name{background:var(--accent-soft)}
+.app .tg.sp.phone .nm-line{font-size:14px;padding:3px 4px}
+/* touch: no drag handles, row checkboxes, column-resize grip or hover-only buttons */
+.app .tg.sp.phone .w-grip,.app .tg.sp.phone .tg-sel,.app .tg.sp.phone .col-rs,.app .tg.sp.phone .w-add,.app .tg.sp.phone .w-exp.sp,.app .tg.sp.phone .tag-btn.inl.none{display:none}
+.app .tg.sp.phone .c-open .x[aria-label="Open details"]{display:none}
+/* group headings and "+ Add task" stay at the left edge while the columns scroll */
+.app .tg.sp.phone .g-hd,.app .tg.sp.phone .tg-add{position:sticky;left:0;width:max-content;max-width:100vw}
+.app .tg.sp.phone .g-hd .tg-sel{display:none}
+/* the Name column keeps the type and status icons small and shows at most two lines of the name */
+.app .tg.sp.phone .tg-name .type-btn,.app .tg.sp.phone .tg-name .st-btn{min-width:26px;min-height:32px;padding:0;flex:none}
+.app .tg.sp.phone .tg-name .tg-exp{width:28px;height:28px}
+.app .tg.sp.phone .nm-text{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;cursor:pointer}
+.app .tg.sp.phone .tg-row:not(.tg-h):not(.tg-tot){min-height:52px}
+@media (max-width:860px){
+  /* the column-heading bar sticks just under the top bar */
+  .app .sp-hbar{top:calc(41px + env(safe-area-inset-top,0px))}
+}
+/* Name column width on phones: roomy at rest; once the rows are swiped sideways it shrinks to a narrow label
+   (name only, two lines) so the other columns get most of the screen. Swiping back to the start restores it. */
+.app .sp-list{--nm-w:min(250px,56vw)}
+.app .sp-list.slid{--nm-w:min(132px,34vw)}
+.app .sp-list.slid .tg.sp.phone{min-width:calc(var(--tg-min) - 120px)}
+.app .sp-list.slid .tg.sp.phone .tg-name .type-btn,.app .sp-list.slid .tg.sp.phone .tg-name .st-btn,.app .sp-list.slid .tg.sp.phone .tg-name .tg-exp,.app .sp-list.slid .tg.sp.phone .tags-inline,.app .sp-list.slid .tg.sp.phone .subc,.app .sp-list.slid .tg.sp.phone .marks{display:none}
+.app .sp-list.slid .tg.sp.phone .nm-line{font-size:13px;padding:2px 2px}
+.app .sp-list.slid .tg.sp.phone .tg-name{box-shadow:4px 0 8px -4px rgba(0,0,0,.25)}

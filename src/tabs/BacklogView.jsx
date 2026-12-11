@@ -125,7 +125,7 @@ function Row({ t, depth, kidList, expanded, onToggle, ctx, wbs }) {
           <span className="w-exp sp" aria-hidden="true" />
         )}
         <TypeMenu task={t} size={16} />
-        <NameInput t={t} focus={focus} bold={parent} done={false} keys={keys} wrap>
+        <NameInput t={t} onOpen={() => onOpen(t.id)} focus={focus} bold={parent} done={false} keys={keys} wrap>
           <span className="tags-inline"><TagMenu task={t} inline max={99} /><CrLink kind="tasks" id={t.id} inline /></span>
         </NameInput>
         <ItemMarks t={t} />

@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
 // Columns of the sprint List (which is also the WBS). Name is always shown; every other column can be hidden or added back
 // from the "+" at the end of the header or the Columns button. The choice is a view setting kept in this browser.
@@ -48,7 +48,23 @@ function load() {
   return DEFAULTS;
 }
 
+// true on phones and small tablets: the list then keeps a narrow Name column pinned on the left and the other columns
+// scroll sideways next to it (as in mobile task apps), and the WBS column is left out to save room
+export const PHONE_Q = '(max-width: 900px)';
+export function usePhone() {
+  const mq = typeof window !== 'undefined' && window.matchMedia ? window.matchMedia(PHONE_Q) : null;
+  const [on, setOn] = useState(() => !!(mq && mq.matches));
+  useEffect(() => {
+    if (!mq) return undefined;
+    const f = () => setOn(mq.matches);
+    mq.addEventListener ? mq.addEventListener('change', f) : mq.addListener(f);
+    return () => (mq.removeEventListener ? mq.removeEventListener('change', f) : mq.removeListener(f));
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  return on;
+}
+
 export function useListCols() {
+  const phone = usePhone();
   // Name column: width null = it takes the room that is left (and never gets narrower than 240px); a number = the width the user dragged it to.
   const [nameW, setNameWState] = useState(() => { try { const n = parseInt(localStorage.getItem(KEY_NAME_W), 10); return n ? clampW(n) : null; } catch (e) { return null; } });
   const [wrap, setWrapState] = useState(() => { try { return localStorage.getItem(KEY_WRAP) !== '0'; } catch (e) { return true; } }); // wrap long names (default) or cut them with …
@@ -72,19 +88,26 @@ export function useListCols() {
     rest.splice(after ? i + 1 : i, 0, id);
     save(rest);
   };
+  // on a phone the columns people check most come first, whatever order was chosen on a larger screen
+  const PHONE_ORDER = ['status', 'due', 'assignee', 'priority', 'progress', 'start', 'effort', 'deps'];
+  const rank = (id) => { const i = PHONE_ORDER.indexOf(id); return i < 0 ? 99 : i; };
   const moving = ids.filter((id) => id !== 'wbs');
+  if (phone) moving.sort((a, b) => rank(a) - rank(b));
   const colOf = (id) => LIST_COLS.find((c) => c.id === id);
   // grid: wbs (if shown), name, the other shown columns in order, actions. Cells are placed with CSS `order` (--o-<id>).
   const parts = [];
   let min = 64 + 40;
-  if (ids.includes('wbs')) { parts.push('52px'); min += 56; }
-  if (nameW) { parts.push(nameW + 'px'); min += nameW + 4; } else { parts.push('minmax(260px,1fr)'); min += 264; }
-  moving.forEach((id) => { parts.push(colOf(id).w + 'px'); min += colOf(id).w + 4; });
+  if (ids.includes('wbs') && !phone) { parts.push('52px'); min += 56; }
+  if (phone) { parts.push('var(--nm-w)'); min += 264; } else if (nameW) { parts.push(nameW + 'px'); min += nameW + 4; } else { parts.push('minmax(260px,1fr)'); min += 264; }
+  // on a phone the date boxes use a 16px font (so iOS does not zoom in), so their columns get a little wider
+  const wOf = (id) => colOf(id).w + (phone && (id === 'start' || id === 'due' || id === 'doneOn') ? 26 : 0);
+  moving.forEach((id) => { parts.push(wOf(id) + 'px'); min += wOf(id) + 4; });
   parts.push('64px');
   const vars = { '--tg-cols': parts.join(' '), '--tg-min': min + 'px' };
   LIST_COLS.forEach((c) => { vars['--o-' + c.id] = moving.includes(c.id) ? moving.indexOf(c.id) + 2 : 900; });
   return {
     ids,
+    phone,
     nameW,
     setNameW,
     wrap,

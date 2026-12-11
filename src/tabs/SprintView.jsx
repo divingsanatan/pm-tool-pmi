@@ -143,7 +143,7 @@ function Row({ t, depth, kidList, expanded, onToggle, ctx, wbs }) {
         )}
         <TypeMenu task={t} size={16} />
         <StatusMenu task={t} />
-        <NameInput t={t} focus={focus} bold={parent} done={done} keys={keys} wrap={ctx.wrap}>
+        <NameInput t={t} onOpen={() => onOpen(t.id)} focus={focus} bold={parent} done={done} keys={keys} wrap={ctx.wrap}>
           <span className="tags-inline"><TagMenu task={t} inline max={99} /><CrLink kind="tasks" id={t.id} inline /></span>
         </NameInput>
         <ItemMarks t={t} />
@@ -493,6 +493,7 @@ export default function SprintView() {
   const last = useRef(null); // last clicked id, for shift-click range selection
   const hbar = useRef(null); // the sticky column-heading bar of the list
   const lbody = useRef(null); // the rows of the list (scrolls sideways when the columns need more room than the screen has)
+  const [slid, setSlid] = useState(false); // phone: the rows are swiped sideways, so the pinned Name column shrinks to leave room for the others
 
   const ui = useUI();
   // "Filter by tag" in a tag's editor sets the Tag filter of the open sprint
@@ -582,7 +583,7 @@ export default function SprintView() {
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', up);
   };
-  const spCls = 'tg sp' + (lc.wrap ? ' wrapn' : '') + LIST_COLS.filter((x) => !lc.has(x.id)).map((x) => ' no-' + x.id).join('');
+  const spCls = 'tg sp' + (lc.wrap ? ' wrapn' : '') + (lc.phone ? ' phone no-wbs' : '') + LIST_COLS.filter((x) => !lc.has(x.id) && !(lc.phone && x.id === 'wbs')).map((x) => ' no-' + x.id).join('');
   const boardTasks = leaves.filter((t) => matched.has(t.id));
 
   // an item is expanded when you opened it, or when it has children and you did not close it
@@ -766,7 +767,7 @@ export default function SprintView() {
       ) : view === 'list' ? (
         <>
         <p className="msg wbs-help">Click a name to edit it · Enter adds an item below · Tab / Shift+Tab indent and outdent · Alt+↑ / ↓ reorder · drag ⋮⋮ to reorder or drop onto an item to nest, or (grouped by Status) drop into another status group to change its status · click a Status to change it · Σ values add up from the child items.</p>
-        <div className="sp-list" style={lc.vars}>
+        <div className={'sp-list' + (lc.phone && slid ? ' slid' : '')} style={lc.vars}>
           <div
             className="sp-hbar"
             ref={hbar}
@@ -822,7 +823,7 @@ export default function SprintView() {
             </div>
           </div>
           </div>
-          <div className="sp-body" ref={lbody} onScroll={(e) => { if (hbar.current) hbar.current.scrollLeft = e.currentTarget.scrollLeft; }}>
+          <div className="sp-body" ref={lbody} onScroll={(e) => { const x = e.currentTarget.scrollLeft; if (hbar.current) hbar.current.scrollLeft = x; if ((x > 8) !== slid) setSlid(x > 8); }}>
           <div className={spCls}>
             {groups.map((g) => {
               const hide = shut[g.key];
