@@ -88,7 +88,7 @@ export default function NameInput({ t, focus, bold, done, keys, wrap = true, onO
           tabIndex={0}
           title="Click to rename"
           aria-label={'Rename: ' + t.name}
-          onClick={() => (onOpen && window.matchMedia('(max-width: 600px)').matches ? onOpen() : setEditing(true))}
+          onClick={() => (onOpen && window.matchMedia('(max-width: 900px)').matches ? onOpen() : setEditing(true))}
           onKeyDown={(e) => { if (e.key === 'Enter' || e.key === 'F2') { e.preventDefault(); setEditing(true); } }}
         >{t.name}</span>
         {children}

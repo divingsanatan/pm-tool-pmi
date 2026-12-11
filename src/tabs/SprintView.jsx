@@ -161,8 +161,7 @@ function Row({ t, depth, kidList, expanded, onToggle, ctx, wbs }) {
           <Cell value={t.start} type="date" cls="w-date" label="Start date" hi={t.due || undefined} disabled={milestone} onCommit={(v) => tk.patch(t.id, { start: v })} />
         )}
       </div>
-      <div className={'c-due' + (datesRolled ? ' rolled' : '')}>
-        {!datesRolled && (() => { const d = parent && t.ownDue !== undefined ? t.ownDue : t.due; return <span className={'due-m' + (late ? ' late' : '') + (d ? '' : ' none')}>{d ? fdate(d) : 'No date'}</span>; })()}
+      <div className="c-due">
         {datesRolled ? (
           <RollCell task={t} c={cc} kind="due" late={late} />
         ) : parent ? (
@@ -583,7 +582,7 @@ export default function SprintView() {
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', up);
   };
-  const spCls = 'tg sp' + (lc.wrap ? ' wrapn' : '') + LIST_COLS.filter((x) => !lc.has(x.id)).map((x) => ' no-' + x.id).join('');
+  const spCls = 'tg sp' + (lc.wrap ? ' wrapn' : '') + (lc.phone ? ' phone no-wbs' : '') + LIST_COLS.filter((x) => !lc.has(x.id) && !(lc.phone && x.id === 'wbs')).map((x) => ' no-' + x.id).join('');
   const boardTasks = leaves.filter((t) => matched.has(t.id));
 
   // an item is expanded when you opened it, or when it has children and you did not close it
