@@ -995,8 +995,10 @@ export function useTasks() {
         });
         return id;
       },
-      // unfinished top-level items (with everything below them) move to another sprint or the Backlog
-      moveOpen(from, to) {
+      // unfinished top-level items (with everything below them) move to another sprint or the Backlog.
+      // `after` (optional) is applied to the sprint they leave in the same edit, e.g. { status: 'Done' }: if a check below
+      // stops the move, the sprint is not changed either.
+      moveOpen(from, to, after) {
         const S0 = sRef.current;
         const a0 = containerById(S0, from);
         const run = (p) => {
@@ -1004,6 +1006,7 @@ export function useTasks() {
           const b = containerById(p, to);
           if (!a || !b || a === b) return;
           openRoots(p, a).forEach((t) => moveSubtree(p, t.id, b, false));
+          if (after) Object.assign(a, after);
         };
         if (to !== 'backlog' && guardHours(run, { cause: a0 ? openRoots(S0, a0).map((t) => t.id) : [] })) return;
         if (to !== 'backlog' && guardLoad(run, () => a0 && moveNote(previewMove(S0, openRoots(S0, a0).map((t) => t.id), to), to))) return;

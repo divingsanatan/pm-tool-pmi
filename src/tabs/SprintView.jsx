@@ -525,6 +525,20 @@ export default function SprintView() {
   const leaves = leafTasks(c.tasks);
   const work = leaves.filter((t) => !typeOf(S, t.type).milestone); // milestones carry no effort
   const unfinished = leaves.filter((t) => isOpen(S, t));
+  // A sprint is only marked Done once its unfinished work has somewhere to go: the next sprint that is not done, or the Backlog.
+  const nextOpen = S.sprints.slice(idx + 1).find((s) => s.status !== 'Done');
+  const setStatus = (s) => {
+    if (s !== 'Done' || c.status === 'Done' || !unfinished.length) { tk.patchContainer(c.id, { status: s }); return; }
+    const n = unfinished.length;
+    ui.ask({
+      title: 'Mark ' + c.name + ' as Done?',
+      body: n + ' work item' + (n === 1 ? ' is' : 's are') + ' not finished. Move ' + (n === 1 ? 'it' : 'them') + ' first: the sprint is marked Done only after the move. Items with children move with everything below them.',
+      actions: [
+        nextOpen && { label: 'Move to ' + nextOpen.name + ' and mark Done', primary: true, onClick: () => tk.moveOpen(c.id, nextOpen.id, { status: 'Done' }) },
+        { label: 'Move to Backlog and mark Done', primary: !nextOpen, onClick: () => tk.moveOpen(c.id, 'backlog', { status: 'Done' }) },
+      ].filter(Boolean),
+    });
+  };
   const outside = outsideSprint(S).filter((x) => x.sp.id === c.id).length;
   const E = sprintEvm(S, c); // live earned value figures for this sprint, recalculated on every change
   const cr = c.crId ? S.cr.find((x) => x.id === c.crId) : null;
@@ -618,7 +632,7 @@ export default function SprintView() {
                 className={'pill st-' + c.status.replace(' ', '')}
                 label={c.status + ' ▾'}
                 title="Sprint status"
-                items={SPRINT_STATUSES.map((s) => ({ label: s, active: s === c.status, onClick: () => tk.patchContainer(c.id, { status: s }) }))}
+                items={SPRINT_STATUSES.map((s) => ({ label: s, active: s === c.status, onClick: () => setStatus(s) }))}
               />
           </>
           <span className={'chip-d' + (missing ? ' warnc' : '')} style={{ padding: '0 10px' }} title="Work items with no effort (hours) entered">{missing ? missing + (missing === 1 ? ' item' : ' items') + ' without effort' : 'All items estimated'}</span>
