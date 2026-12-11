@@ -621,7 +621,7 @@ export default function SprintView() {
                 items={SPRINT_STATUSES.map((s) => ({ label: s, active: s === c.status, onClick: () => tk.patchContainer(c.id, { status: s }) }))}
               />
           </>
-          <span className={'chip-d' + (missing ? ' warnc' : '')}>{missing} not est</span>
+          <span className={'chip-d' + (missing ? ' warnc' : '')} style={{ padding: '0 10px' }} title="Work items with no effort (hours) entered">{missing ? missing + (missing === 1 ? ' item' : ' items') + ' without effort' : 'All items estimated'}</span>
           {cr && <button className={'pill ' + crCls(cr.status)} onClick={() => setNav({ view: 'project', tab: 'change' })} title="Open change control">{cr.code} · {cr.status}</button>}
           <ReportButton sprintId={c.id} />
         </div>
