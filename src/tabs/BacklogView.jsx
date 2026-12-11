@@ -7,6 +7,7 @@ import { BacklogIcon } from '../components/Bits';
 import { AddChildMenu, AssigneeMenu, PriorityMenu, TagMenu, TypeMenu } from '../components/Pickers';
 import { RollCell } from '../components/OwnValues';
 import NameInput from '../components/NameInput';
+import { usePhone } from '../lib/listCols';
 import { useUI } from '../components/UI';
 import { allTags, hasTag, typeOf } from '../lib/tasks';
 import { hrsf, nz } from '../lib/format';
@@ -172,6 +173,8 @@ export default function BacklogView() {
   const { S } = useStore();
   const tk = useTasks();
   const c = S.backlog;
+  const phone = usePhone(); // phones: Name pinned on the left, the other columns swipe sideways (as in the sprint list)
+  const [slid, setSlid] = useState(false); // swiped sideways: the pinned Name column shrinks
   const [q, setQ] = useState('');
   const [by, setBy] = useState('none');
   const [who, setWho] = useState('all');
@@ -284,8 +287,8 @@ export default function BacklogView() {
         <div className="s-card"><span className={'s-ic ' + (missing ? 'warn' : 'good')}>{missing ? '!' : '✓'}</span><div><b>Effort</b><div className="msg">{missing ? missing + ' work item' + (missing > 1 ? 's' : '') + ' missing effort' : 'All work items estimated'}</div></div></div>
       </div>
 
-      <div className="scroll">
-        <div className="tg sp bk wrapn no-tags">
+      <div className={'scroll bk-scroll' + (phone && slid ? ' slid' : '')} onScroll={(e) => { const x = e.currentTarget.scrollLeft > 8; if (x !== slid) setSlid(x); }}>
+        <div className={'tg sp bk wrapn no-tags' + (phone ? ' phone no-wbs' : '')}>
           <div className="tg-row tg-h"><div className="h-wbs">WBS</div><div className="tg-name"><TriBox all={tasks.length > 0 && pick.chosen.length === tasks.length} some={pick.chosen.length > 0} onChange={(e) => pick.setMany(tasks.map((t) => t.id), e.target.checked)} label="Select all work items" />Name</div><div className="h-assignee">Assignee</div><div className="h-priority">Priority</div><div className="h-effort">Effort (h)</div><div className="h-move">Sprint</div><div className="h-open" /></div>
           {groups.map((g) => {
             const hide = shut[g.key];
