@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import Logo from './Logo.jsx';
+import { PUBLIC_NAME, CONTACT_EMAIL } from '../lib/brand.js';
+import '../landing.css';
 
 const page = { minHeight: '100vh', display: 'grid', placeItems: 'center', padding: 20 };
 const card = { width: '100%', maxWidth: 380, display: 'flex', flexDirection: 'column', gap: 12 };
@@ -12,6 +14,15 @@ export function Splash({ children }) {
     </div>
   );
 }
+
+const FEATURES = [
+  ['Sprints and backlog', 'Plan sprints, move work between sprint and backlog, and track it on a board or list.'],
+  ['Timeline and dependencies', 'See the plan as a Gantt timeline and get warned when a task starts before what it depends on.'],
+  ['Earned value and budget', 'Track planned, earned and actual cost (SPI / CPI) and the budget breakdown, hidden from members and viewers.'],
+  ['RACI and RAID', 'Record who is responsible for what, and keep a log of risks, assumptions, issues and decisions.'],
+  ['Stakeholders and change', 'Map stakeholders on a power-interest grid and track change requests and their impact.'],
+  ['Reports and roles', 'Export weekly status reports as PDF, and give people admin, project manager, member or viewer access.'],
+];
 
 export function Login({ onSignIn, onGoogle }) {
   const [email, setEmail] = useState('');
@@ -39,24 +50,48 @@ export function Login({ onSignIn, onGoogle }) {
   };
 
   return (
-    <div style={page}>
-      <form className="panel" style={card} onSubmit={submit}>
-        <h1 style={{ display: 'flex', alignItems: 'center', gap: 10 }}><Logo size={32} />Sprint Control</h1>
-        <div className="sub">Sign in to open your workspace.</div>
-        {onGoogle && (
-          <>
-            <button className="btn primary" type="button" disabled={busy} onClick={google}>Continue with Google</button>
-            <div className="msg" style={{ textAlign: 'center' }}>or use email and password</div>
-          </>
-        )}
-        <input style={input} type="email" autoComplete="username" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} required aria-label="Email" />
-        <input style={input} type="password" autoComplete="current-password" placeholder="Password" value={password} onChange={(e) => setPassword(e.target.value)} required aria-label="Password" />
-        <button className="btn primary" type="submit" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
-        {err && <div className="msg" style={{ color: 'var(--bad)' }}>{err}</div>}
-        <div className="msg" style={{ textAlign: 'center' }}>
-          By signing in you agree to the <a href="/terms">Terms of Service</a> and <a href="/privacy">Privacy Policy</a>.
-        </div>
-      </form>
+    <div className="landing">
+      <header className="landing-top"><Logo size={30} />{PUBLIC_NAME}</header>
+      <main className="landing-main">
+        <section className="landing-hero">
+          <h1>Project management for teams that run in sprints</h1>
+          <p className="lead">
+            {PUBLIC_NAME} is a web app for planning and tracking projects. Teams plan sprints, follow progress against schedule and budget,
+            and keep their RACI, RAID log, stakeholders and change requests in one place.
+          </p>
+          <ul className="landing-feats">
+            {FEATURES.map(([t, d]) => <li key={t}><b>{t}</b>{d}</li>)}
+          </ul>
+          <p className="landing-note">
+            Access is by invitation from a project admin or manager. Google Sign-In is used only to confirm who you are: the app receives your
+            name, email address and profile picture and uses no other Google data or Google APIs. Read how data is handled in
+            the <a href="/privacy">Privacy Policy</a>.
+          </p>
+        </section>
+        <form className="panel landing-card" onSubmit={submit}>
+          <h2>Sign in</h2>
+          <div className="sub">Sign in to open your workspace.</div>
+          {onGoogle && (
+            <>
+              <button className="btn primary" type="button" disabled={busy} onClick={google}>Continue with Google</button>
+              <div className="msg" style={{ textAlign: 'center' }}>or use email and password</div>
+            </>
+          )}
+          <input style={input} type="email" autoComplete="username" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} required aria-label="Email" />
+          <input style={input} type="password" autoComplete="current-password" placeholder="Password" value={password} onChange={(e) => setPassword(e.target.value)} required aria-label="Password" />
+          <button className="btn primary" type="submit" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
+          {err && <div className="msg" style={{ color: 'var(--bad)' }}>{err}</div>}
+          <div className="msg" style={{ textAlign: 'center' }}>
+            By signing in you agree to the <a href="/terms">Terms of Service</a> and <a href="/privacy">Privacy Policy</a>.
+          </div>
+        </form>
+      </main>
+      <footer className="landing-foot">
+        <span>© {new Date().getFullYear()} {PUBLIC_NAME}</span>
+        <a href="/privacy">Privacy Policy</a>
+        <a href="/terms">Terms of Service</a>
+        <a href={'mailto:' + CONTACT_EMAIL}>Contact</a>
+      </footer>
     </div>
   );
 }
