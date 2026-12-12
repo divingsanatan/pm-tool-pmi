@@ -160,3 +160,15 @@
   .app main:has(.bud-grid) .tbl.rwd tr>*:first-child{position:sticky;left:0;z-index:1;background:var(--surface);box-shadow:1px 0 0 var(--line);max-width:150px;white-space:normal}
   .app main:has(.bud-grid) .tbl.rwd thead th:first-child{z-index:2}
 }
+@media (max-width:720px){
+  /* Budget tables: the pinned first column has a fixed width and its box (a stakeholder picker or a name) never spills into the next column */
+  .app main:has(.bud-grid) .tbl.rwd tr>*:first-child{width:38vw;min-width:38vw;max-width:38vw;white-space:normal}
+  .app main:has(.bud-grid) .tbl.rwd tr>*:first-child .c,.app main:has(.bud-grid) .tbl.rwd tr>*:first-child select{width:100%;min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .app main:has(.bud-grid) .tbl.rwd tr>*:first-child .cell{overflow-wrap:anywhere}
+  /* the small notes under a value ("own value · allocation 100% reset") wrap inside their column instead of widening it */
+  .app main:has(.bud-grid) .tbl.rwd td .inh{white-space:normal;max-width:150px;margin-left:auto;font-size:11px;line-height:1.3;text-align:right}
+  .app main:has(.bud-grid) .tbl.rwd td{white-space:normal}
+  .app main:has(.bud-grid) .tbl.rwd td .c.n{width:96px}
+  /* a shadow on the pinned column says there is more to swipe */
+  .app main:has(.bud-grid) .tbl.rwd tr>*:first-child{box-shadow:4px 0 6px -4px rgba(0,0,0,.3)}
+}
