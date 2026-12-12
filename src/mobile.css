@@ -138,8 +138,6 @@
   .app .tbl.raci .rx-name{-webkit-line-clamp:2;font-size:13px;padding:4px 2px}
   .app .raci-scroll{max-height:calc(100dvh - 190px)}
   /* RACI cards: tighter, with the button inline instead of full width */
-  .app .rx-wi{gap:6px;padding:10px 12px}
-  .app .rx-assign{align-self:flex-start;min-height:34px;padding:4px 14px;font-size:13px}
 
   /* Budget: tables stay tables (pinned first column, swipe sideways) instead of one tall card per row */
   .app main:has(.bud-grid) .scroll{overflow-x:auto;-webkit-overflow-scrolling:touch;border:1px solid var(--line);border-radius:8px}
