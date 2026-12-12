@@ -172,3 +172,11 @@
   /* a shadow on the pinned column says there is more to swipe */
   .app main:has(.bud-grid) .tbl.rwd tr>*:first-child{box-shadow:4px 0 6px -4px rgba(0,0,0,.3)}
 }
+@media (max-width:720px){
+  /* Budget tables: tighter rows, smaller label text in the pinned column, the "Required" tag beside the name */
+  .app main:has(.bud-grid) .tbl.rwd td,.app main:has(.bud-grid) .tbl.rwd tbody tr td,.app main:has(.bud-grid) .tbl.rwd tfoot td{padding:2px 6px}
+  .app main:has(.bud-grid) .tbl.rwd tr>*:first-child .cell{font-size:14px;line-height:1.3;padding:4px 2px;gap:4px 6px!important}
+  .app main:has(.bud-grid) .tbl.rwd tr>*:first-child .pill{font-size:10.5px;padding:1px 6px}
+  .app main:has(.bud-grid) .tbl.rwd td .c{padding-top:4px;padding-bottom:4px}
+  .app main:has(.bud-grid) .tbl.rwd tr>*:first-child .c{font-size:15px}
+}
