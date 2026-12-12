@@ -49,6 +49,87 @@ function Ghost({ s, f, ax, tip }) {
   return <div className="g-ghost" style={{ left: l.toFixed(1) + 'px', width: Math.max(6, r - l).toFixed(1) + 'px' }} title={tip} />;
 }
 
+function useNarrow(px = 720) {
+  const q = '(max-width: ' + px + 'px)';
+  const [n, setN] = useState(() => typeof window !== 'undefined' && window.matchMedia && window.matchMedia(q).matches);
+  useEffect(() => {
+    if (!window.matchMedia) return undefined;
+    const m = window.matchMedia(q), on = () => setN(m.matches);
+    on();
+    m.addEventListener ? m.addEventListener('change', on) : m.addListener(on);
+    return () => (m.removeEventListener ? m.removeEventListener('change', on) : m.removeListener(on));
+  }, [q]);
+  return n;
+}
+
+const span = (s, f) => (s && f && s !== f ? fdate(s) + ' – ' + fdate(f) : s || f ? fdate(s || f) : 'No dates');
+const days = (s, f) => (s && f ? Math.round((pd(f) - pd(s)) / DAY) + 1 : 0);
+
+// where a work item sits inside its sprint's window, as left/width percentages of a thin track
+function Mini({ s, f, w0, w1, pct, cls, todayD }) {
+  s = s || f; f = f || s;
+  const tot = w0 && w1 ? (w1 - w0) / DAY + 1 : 0;
+  if (!s || !tot) return <div className="tl-mini empty" />;
+  const a = Math.max(0, (pd(s) - w0) / DAY), b = Math.min(tot, (pd(f) - w0) / DAY + 1);
+  const l = (Math.min(a, tot - 0.5) / tot) * 100, w = Math.max(3, ((Math.max(b, a + 0.5) - a) / tot) * 100);
+  const t = todayD >= w0 && todayD <= w1 ? (((todayD - w0) / DAY + 0.5) / tot) * 100 : null;
+  return (
+    <div className="tl-mini">
+      <span className={'b ' + (cls || '')} style={{ left: l + '%', width: Math.min(w, 100 - l) + '%' }}><i style={{ width: Math.min(100, nz(pct) * 100) + '%' }} /></span>
+      {t != null && <span className="t" style={{ left: t + '%' }} />}
+    </div>
+  );
+}
+
+// Phones: an agenda, one block per sprint with its dates and progress, its work items listed under it with dates, owner and a small bar for where they fall in the sprint.
+function PhoneList({ S, rows, di, shut, flip, todayD, nameOfPerson }) {
+  if (!rows.length) return <div className="g-empty">Nothing to show here yet. Give work items start and due dates, or widen the range.</div>;
+  const out = [];
+  let win = null;
+  rows.forEach((x, i) => {
+    if (x.type === 'Phase') {
+      const r = roll(S, x);
+      win = r.s && r.f ? [pd(r.s), pd(r.f)] : null;
+      const now = win && todayD >= win[0] && todayD <= win[1];
+      const left = win && now ? Math.round((win[1] - todayD) / DAY) : null;
+      out.push(
+        <div key={i} className={'tl-ph' + (now ? ' now' : '')}>
+          <div className="tl-ph-h">
+            <b>{x.name}</b>
+            {now && <em className="g-tag now">Now</em>}
+            <span className="tl-ph-pct">{r.pct != null ? pc(r.pct, 0) : ''}</span>
+          </div>
+          <div className="tl-ph-d">{span(r.s, r.f)}{r.s && r.f ? ' · ' + days(r.s, r.f) + ' d' : ''} · {r.n} item{r.n === 1 ? '' : 's'}{left != null ? ' · ' + left + ' d left' : ''}</div>
+          <div className="tl-prog"><i style={{ width: Math.min(100, nz(r.pct) * 100) + '%' }} /></div>
+        </div>
+      );
+      return;
+    }
+    const st = wstat(x), sum = x.type === 'Sum', ty = typeOf(S, x.kind), node = di.cpm.nodes.get(x.taskId);
+    const who = (x.assignees || []).map(nameOfPerson).filter(Boolean).join(', ');
+    const cls = sum ? 'sum' : ty.milestone ? 'ms' : st === 'Done' ? 'done' : st === 'Late' ? 'late' : node && node.linked && node.critical ? 'crit' : '';
+    out.push(
+      <div key={i} className={'tl-it' + (sum ? ' sum' : '')} style={{ paddingLeft: 10 + Math.min(x.depth || 0, 3) * 12 }}>
+        <div className="tl-it-h">
+          {sum ? <button className="g-exp" onClick={() => flip(x.taskId)} aria-expanded={!shut.has(x.taskId)} aria-label={(shut.has(x.taskId) ? 'Expand ' : 'Collapse ') + x.name}>{shut.has(x.taskId) ? '▸' : '▾'}</button> : null}
+          <TypeBadge type={ty} size={14} />
+          <span className="tl-it-n">{x.name}</span>
+          <span className="tl-it-p">{x.pct != null ? pc(x.pct, 0) : ''}</span>
+        </div>
+        <div className="tl-it-m">
+          <span>{span(x.start, x.finish)}</span>
+          {who && <span>{who}</span>}
+          {!sum && st === 'Late' && <em className="g-tag bad">Late {Math.max(1, Math.round((todayD - pd(x.finish)) / DAY))} d</em>}
+          {node && node.linked && node.critical && <em className="g-tag crit">Critical</em>}
+          {node && node.linked && !node.critical && node.float > 0 && <em className="g-tag">Float {node.float} d</em>}
+        </div>
+        <Mini s={x.start} f={x.finish} w0={win && win[0]} w1={win && win[1]} pct={x.pct} cls={cls} todayD={todayD} />
+      </div>
+    );
+  });
+  return <div className="tl-list">{out}</div>;
+}
+
 const cpNote = (n) => (!n || !n.linked ? '' : n.critical ? 'Critical path: no float' : 'Float ' + n.float + ' working day' + (n.float === 1 ? '' : 's'));
 
 export default function Timeline() {
@@ -57,6 +138,10 @@ export default function Timeline() {
   const [shut, setShut] = useState(() => new Set()); // collapsed parents
   const [showDeps, setShowDeps] = useState(true);
   const [showCrit, setShowCrit] = useState(true);
+  const narrow = useNarrow(720);
+  const [phoneView, setPhoneView] = useState(() => { try { return localStorage.getItem('sprint-control-tl-phone') || 'list'; } catch (e) { return 'list'; } });
+  const pickPhoneView = (v) => { setPhoneView(v); try { localStorage.setItem('sprint-control-tl-phone', v); } catch (e) { /* not saved */ } };
+  const list = narrow && phoneView === 'list';
   const di = depIndex(S);
   const tl = { ...DEFAULT_TL, ...(S.tl || {}) };
   const set = (patch) => update((p) => { p.tl = { ...DEFAULT_TL, ...(p.tl || {}), ...patch }; });
@@ -218,9 +303,15 @@ export default function Timeline() {
 
       <div className="tl-tools">
         <div className="tl-grp">
-          <div className="seg" role="group" aria-label="Zoom">
+          {narrow && (
+            <div className="seg tl-pv" role="group" aria-label="Layout">
+              <button type="button" aria-pressed={list} onClick={() => pickPhoneView('list')}>List</button>
+              <button type="button" aria-pressed={!list} onClick={() => pickPhoneView('gantt')}>Gantt</button>
+            </div>
+          )}
+          {!list && <div className="seg" role="group" aria-label="Zoom">
             {SCALES.map(([id, l]) => (<button key={id} aria-pressed={ax.scale === id} onClick={() => set({ scale: id })}>{l}</button>))}
-          </div>
+          </div>}
           <div className="seg" role="group" aria-label="Range">
             {SCOPES.map(([id, l]) => (<button key={id} aria-pressed={tl.scope === id} onClick={() => setScope(id)}>{l}</button>))}
           </div>
@@ -237,17 +328,18 @@ export default function Timeline() {
             </>
           )}
         </div>
-        <div className="tl-grp">
+        {!list && <div className="tl-grp">
           <button className="tl-chip" aria-pressed={showDeps} onClick={() => setShowDeps(!showDeps)}><i />Dependencies</button>
           <button className="tl-chip" aria-pressed={showCrit} onClick={() => setShowCrit(!showCrit)}><i />Critical path</button>
           <button className="btn" onClick={jumpToday} disabled={ax.todayX == null} title={ax.todayX == null ? 'Today is outside the range shown, so there is nothing to scroll to' : 'Scroll the chart to today'}>Today</button>
-        </div>
+        </div>}
       </div>
       {(ax.notice || hidden > 0) && (
         <p className="msg" style={{ marginBottom: 10 }}>{ax.notice} {hidden > 0 ? hidden + ' task' + (hidden > 1 ? 's' : '') + ' outside this range (or without dates) are hidden.' : ''}</p>
       )}
 
-      <div className="gantt" ref={box} style={{ '--tw': ax.total.toFixed(1) + 'px', '--hh': HH + 'px' }}>
+      {list && <PhoneList S={S} rows={rows} di={di} shut={shut} flip={flip} todayD={todayD} nameOfPerson={nameOfPerson} />}
+      <div className={'gantt' + (list ? ' tl-off' : '')} ref={box} style={{ '--tw': ax.total.toFixed(1) + 'px', '--hh': HH + 'px' }}>
         <div className="g-in">
           <div className="g-layer">
             {ax.weekend.map((c, i) => (<span key={'w' + i} className="g-we" style={{ left: c.l, width: c.w }} />))}
@@ -347,7 +439,7 @@ export default function Timeline() {
         </div>
       </div>
 
-      <div className="tl-key" aria-label="Legend">
+      {!list && <div className="tl-key" aria-label="Legend">
         <span><i className="k-bar" />Planned</span>
         <span><i className="k-bar done" />Done</span>
         <span><i className="k-bar late" />Late</span>
@@ -360,7 +452,7 @@ export default function Timeline() {
         {showDeps && <span><i className="k-ln" />Dependency</span>}
         {showDeps && <span><i className="k-ln met" />Satisfied</span>}
         {showDeps && <span><i className="k-ln bad" />Broken by the plan</span>}
-      </div>
+      </div>}
     </div>
   );
 }
