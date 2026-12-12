@@ -138,8 +138,6 @@
   .app .tbl.raci .rx-name{-webkit-line-clamp:2;font-size:13px;padding:4px 2px}
   .app .raci-scroll{max-height:calc(100dvh - 190px)}
   /* RACI cards: tighter, with the button inline instead of full width */
-  .app .rx-wi{gap:6px;padding:10px 12px}
-  .app .rx-assign{align-self:flex-start;min-height:34px;padding:4px 14px;font-size:13px}
 
   /* Budget: tables stay tables (pinned first column, swipe sideways) instead of one tall card per row */
   .app main:has(.bud-grid) .scroll{overflow-x:auto;-webkit-overflow-scrolling:touch;border:1px solid var(--line);border-radius:8px}
@@ -159,4 +157,24 @@
   .app main:has(.bud-grid) .tbl.rwd td.r .cell{justify-content:flex-end;text-align:right}
   .app main:has(.bud-grid) .tbl.rwd tr>*:first-child{position:sticky;left:0;z-index:1;background:var(--surface);box-shadow:1px 0 0 var(--line);max-width:150px;white-space:normal}
   .app main:has(.bud-grid) .tbl.rwd thead th:first-child{z-index:2}
+}
+@media (max-width:720px){
+  /* Budget tables: the pinned first column has a fixed width and its box (a stakeholder picker or a name) never spills into the next column */
+  .app main:has(.bud-grid) .tbl.rwd tr>*:first-child{width:38vw;min-width:38vw;max-width:38vw;white-space:normal}
+  .app main:has(.bud-grid) .tbl.rwd tr>*:first-child .c,.app main:has(.bud-grid) .tbl.rwd tr>*:first-child select{width:100%;min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .app main:has(.bud-grid) .tbl.rwd tr>*:first-child .cell{overflow-wrap:anywhere}
+  /* the small notes under a value ("own value · allocation 100% reset") wrap inside their column instead of widening it */
+  .app main:has(.bud-grid) .tbl.rwd td .inh{white-space:normal;max-width:150px;margin-left:auto;font-size:11px;line-height:1.3;text-align:right}
+  .app main:has(.bud-grid) .tbl.rwd td{white-space:normal}
+  .app main:has(.bud-grid) .tbl.rwd td .c.n{width:96px}
+  /* a shadow on the pinned column says there is more to swipe */
+  .app main:has(.bud-grid) .tbl.rwd tr>*:first-child{box-shadow:4px 0 6px -4px rgba(0,0,0,.3)}
+}
+@media (max-width:720px){
+  /* Budget tables: tighter rows, smaller label text in the pinned column, the "Required" tag beside the name */
+  .app main:has(.bud-grid) .tbl.rwd td,.app main:has(.bud-grid) .tbl.rwd tbody tr td,.app main:has(.bud-grid) .tbl.rwd tfoot td{padding:2px 6px}
+  .app main:has(.bud-grid) .tbl.rwd tr>*:first-child .cell{font-size:14px;line-height:1.3;padding:4px 2px;gap:4px 6px!important}
+  .app main:has(.bud-grid) .tbl.rwd tr>*:first-child .pill{font-size:10.5px;padding:1px 6px}
+  .app main:has(.bud-grid) .tbl.rwd td .c{padding-top:4px;padding-bottom:4px}
+  .app main:has(.bud-grid) .tbl.rwd tr>*:first-child .c{font-size:15px}
 }

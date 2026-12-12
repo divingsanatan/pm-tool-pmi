@@ -35,6 +35,8 @@ function Check({ roles, needs = true }) {
   return <span className="pill warn">{issue === 'multiA' ? 'Multiple A' : issue === 'noA' ? 'No A' : 'No R'}</span>;
 }
 
+const ROLE_ORDER = ['A', 'R', 'C', 'I'];
+
 function Role({ v, size }) {
   return <span className={'rx-role r-' + v + (size ? ' ' + size : '')} title={ROLE_INFO[v].name}>{v}</span>;
 }
@@ -341,17 +343,20 @@ export default function Raci() {
                         <input type="checkbox" className="tg-sel" checked={pick.sel.has(t.id)} onChange={() => {}} onClick={(e) => pick.toggleOne(t.id, e.shiftKey)} aria-label={'Select ' + t.name} />
                         <TypeBadge type={ty} size={16} />
                         <span className="mono msg">{t.code}</span>
+                        <span className="rx-wi-st"><i className="rx-sdot" style={{ background: st.color || 'var(--muted)' }} />{st.label}</span>
                         <span style={{ flex: 1 }} />
                         <Check roles={t.raci} needs={ty.raci !== false} />
                       </div>
                       <button type="button" className="rx-wi-name" onClick={() => setAssign(t.id)}>{t.name}</button>
-                      <div className="rx-wi-st"><i className="rx-sdot" style={{ background: st.color || 'var(--muted)' }} />{st.label}</div>
-                      <div className="rx-chips">
-                        {withRole.length ? withRole.map((p) => (
-                          <span key={p.id} className={'rx-pchip r-' + rolesOf(t.raci[p.id])[0]}><b>{rolesOf(t.raci[p.id]).join('')}</b>{p.name}</span>
-                        )) : <span className="msg">No stakeholders assigned yet</span>}
+                      <div className="rx-wi-roles">
+                        {withRole.length ? ROLE_ORDER.map((r) => {
+                          const names = withRole.filter((p) => rolesOf(t.raci[p.id]).includes(r)).map((p) => p.name);
+                          return names.length ? (
+                            <div key={r} className="rx-wi-line"><Role v={r} size="sm" /><span title={names.join(', ')}>{names.join(', ')}</span></div>
+                          ) : null;
+                        }) : <span className="msg">No stakeholders assigned yet</span>}
+                        <button type="button" className="rx-edit" onClick={() => setAssign(t.id)}>{withRole.length ? 'Edit' : 'Assign'}</button>
                       </div>
-                      <button type="button" className="btn rx-assign" onClick={() => setAssign(t.id)}>{withRole.length ? 'Edit roles' : 'Assign stakeholders'}</button>
                     </article>
                   );
                 })}
