@@ -24,6 +24,8 @@
   /* the sidebar drawer and dialogs sit above the bar */
   .app .sb{padding-bottom:env(safe-area-inset-bottom,0px)}
 
+  /* the project header scrolls away on phones (the top bar stays), so lists and charts get the screen */
+  .app .top{position:static}
   /* project tabs: one swipeable row with a fade showing there is more */
   .app .tabs{scrollbar-width:none;-webkit-mask-image:linear-gradient(90deg,#000 85%,transparent);mask-image:linear-gradient(90deg,#000 85%,transparent);padding-right:24px}
   .app .tabs::-webkit-scrollbar{display:none}
@@ -104,3 +106,57 @@
 .app .tg.sp.bk.phone .tg-h{font-size:11.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:600}
 .app .tg.sp.bk.phone .tg-h .tg-name{background:var(--bg)}
 .app .bk-scroll:has(.tg.bk.phone){border:1px solid var(--line);border-radius:8px;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
+
+/* ================= Timeline, RACI and Budget on phones ================= */
+@media (max-width:720px){
+  /* summary tiles: one swipeable row instead of a tall stack */
+  .app .tl-kpis{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:8px;margin:0 -4px 12px;padding:0 4px 4px;scrollbar-width:none}
+  .app .tl-kpis::-webkit-scrollbar{display:none}
+  .app .tl-k{flex:0 0 46%;scroll-snap-align:start;padding:8px 10px}
+  .app .tl-k .v{font-size:17px}
+  .app .tl-k .s{font-size:11.5px}
+
+  /* Gantt: a narrow pinned name column (two lines, no dates or owner under it) so most of the screen is the chart */
+  .app .gantt{--lw:122px;max-height:68vh}
+  .app .g-row{min-height:40px}
+  .app .g-lab{padding:6px 6px 6px 2px;gap:4px;font-size:12.5px;align-items:center}
+  .app .g-lab>svg,.app .g-lab>.tb{margin-top:0}
+  .app .g-ind{margin:-6px 0 -6px 2px;width:8px}
+  .app .g-meta,.app .g-name small{display:none}
+  .app .g-nm,.app .g-name>b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .app .g-h .g-lab{padding:0 6px;font-size:12px}
+  .app .g-all{gap:8px}
+  .app .tl-tools{gap:8px}
+  .app .tl-grp:last-child{margin-left:0}
+  .app .tl-key{gap:6px 14px;font-size:11.5px}
+
+  /* RACI: Grid / Cards switch; in Grid the work item column is pinned and stakeholders swipe sideways */
+  .app .rx-pv{margin:0 0 10px}
+  .app .rx-pv button{padding:6px 16px}
+  .app .tbl.raci .sticky-l{min-width:44vw;max-width:44vw}
+  .app .tbl.raci .tg-sel,.app .tbl.raci .rx-wi-cell .mono,.app .tbl.raci .rx-wi-cell .rx-sdot,.app .tbl.raci .rx-act,.app .tbl.raci .rx-act-h{display:none}
+  .app .tbl.raci .rx-name{-webkit-line-clamp:2;font-size:13px;padding:4px 2px}
+  .app .raci-scroll{max-height:calc(100dvh - 190px)}
+  /* RACI cards: tighter, with the button inline instead of full width */
+  .app .rx-wi{gap:6px;padding:10px 12px}
+  .app .rx-assign{align-self:flex-start;min-height:34px;padding:4px 14px;font-size:13px}
+
+  /* Budget: tables stay tables (pinned first column, swipe sideways) instead of one tall card per row */
+  .app main:has(.bud-grid) .scroll{overflow-x:auto;-webkit-overflow-scrolling:touch;border:1px solid var(--line);border-radius:8px}
+  .app main:has(.bud-grid) .tbl.rwd{display:table;width:max-content;min-width:100%}
+  .app main:has(.bud-grid) .tbl.rwd thead{display:table-header-group}
+  .app main:has(.bud-grid) .tbl.rwd tbody{display:table-row-group}
+  .app main:has(.bud-grid) .tbl.rwd tfoot{display:table-footer-group}
+  .app main:has(.bud-grid) .tbl.rwd tr,.app main:has(.bud-grid) .tbl.rwd tbody tr,.app main:has(.bud-grid) .tbl.rwd tfoot tr{display:table-row;border:0;border-radius:0;padding:0;margin:0;background:none}
+  .app main:has(.bud-grid) .tbl.rwd td,.app main:has(.bud-grid) .tbl.rwd tbody tr td,.app main:has(.bud-grid) .tbl.rwd tfoot td{display:table-cell;width:auto;min-height:0;padding:4px 6px;border-bottom:1px solid var(--line);vertical-align:middle;white-space:nowrap}
+  .app main:has(.bud-grid) .tbl.rwd td::before{content:none}
+  .app main:has(.bud-grid) .tbl.rwd td:empty{display:table-cell}
+  .app main:has(.bud-grid) .tbl.rwd th{white-space:nowrap;font-size:11.5px}
+  .app main:has(.bud-grid) .tbl.rwd td .c{flex:none;width:auto;min-width:86px;max-width:none}
+  .app main:has(.bud-grid) .tbl.rwd td select.c{min-width:130px}
+  .app main:has(.bud-grid) .tbl.rwd td .w-desc{min-width:180px}
+  .app main:has(.bud-grid) .tbl.rwd td .cell{justify-content:flex-start;text-align:left}
+  .app main:has(.bud-grid) .tbl.rwd td.r .cell{justify-content:flex-end;text-align:right}
+  .app main:has(.bud-grid) .tbl.rwd tr>*:first-child{position:sticky;left:0;z-index:1;background:var(--surface);box-shadow:1px 0 0 var(--line);max-width:150px;white-space:normal}
+  .app main:has(.bud-grid) .tbl.rwd thead th:first-child{z-index:2}
+}
