@@ -210,6 +210,10 @@ function Filters({ rx, setRx, S, counts, people, open, setOpen, narrow }) {
 export default function Raci() {
   const { S, update, setNav } = useStore();
   const narrow = useNarrow(720);
+  // phones: the RACI chart as a grid (work items pinned on the left, stakeholders swipe sideways) or one card per work item
+  const [phoneView, setPhoneView] = useState(() => { try { return localStorage.getItem('sprint-control-raci-phone') || 'grid'; } catch (e) { return 'grid'; } });
+  const pickPhoneView = (v) => { setPhoneView(v); try { localStorage.setItem('sprint-control-raci-phone', v); } catch (e) { /* not saved */ } };
+  const cards = narrow && phoneView === 'cards';
   const rf = { ...DEFAULT_RF, ...(S.rf || {}) };
   const setRf = (patch) => update((p) => { p.rf = { ...DEFAULT_RF, ...(p.rf || {}), ...patch }; });
   const [rx, setRx] = useState({ ...DEFAULT_RX });
@@ -312,7 +316,13 @@ export default function Raci() {
 
       <RaciBar ids={pick.chosen} items={scopeItems} people={people} pickedPeople={pickedPeople} shownIds={flat.map((t) => t.id)} onDone={pick.clear} onClearPeople={() => setCols(new Set())} />
 
-      {narrow ? (
+      {narrow && (
+        <div className="seg rx-pv" role="group" aria-label="Layout">
+          <button type="button" aria-pressed={!cards} onClick={() => pickPhoneView('grid')}>Grid</button>
+          <button type="button" aria-pressed={cards} onClick={() => pickPhoneView('cards')}>Cards</button>
+        </div>
+      )}
+      {cards ? (
         <div className="rx-list">
           {groups.map((g) => {
             const all = g.tasks.every((t) => pick.sel.has(t.id)), some = g.tasks.some((t) => pick.sel.has(t.id));
