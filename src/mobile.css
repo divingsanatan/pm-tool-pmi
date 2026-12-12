@@ -82,9 +82,25 @@
 }
 /* Name column width on phones: roomy at rest; once the rows are swiped sideways it shrinks to a narrow label
    (name only, two lines) so the other columns get most of the screen. Swiping back to the start restores it. */
-.app .sp-list{--nm-w:min(250px,56vw)}
-.app .sp-list.slid{--nm-w:min(132px,34vw)}
+.app .sp-list,.app .bk-scroll{--nm-w:min(250px,56vw)}
+.app .sp-list.slid,.app .bk-scroll.slid{--nm-w:min(132px,34vw)}
 .app .sp-list.slid .tg.sp.phone{min-width:calc(var(--tg-min) - 120px)}
 .app .sp-list.slid .tg.sp.phone .tg-name .type-btn,.app .sp-list.slid .tg.sp.phone .tg-name .st-btn,.app .sp-list.slid .tg.sp.phone .tg-name .tg-exp,.app .sp-list.slid .tg.sp.phone .tags-inline,.app .sp-list.slid .tg.sp.phone .subc,.app .sp-list.slid .tg.sp.phone .marks{display:none}
-.app .sp-list.slid .tg.sp.phone .nm-line{font-size:13px;padding:2px 2px}
-.app .sp-list.slid .tg.sp.phone .tg-name{box-shadow:4px 0 8px -4px rgba(0,0,0,.25)}
+.app .bk-scroll.slid .tg.sp.phone .tg-name .type-btn,.app .bk-scroll.slid .tg.sp.phone .tg-name .st-btn,.app .bk-scroll.slid .tg.sp.phone .tg-name .tg-exp,.app .bk-scroll.slid .tg.sp.phone .tags-inline,.app .bk-scroll.slid .tg.sp.phone .subc,.app .bk-scroll.slid .tg.sp.phone .marks{display:none}
+.app .sp-list.slid .tg.sp.phone .nm-line,.app .bk-scroll.slid .tg.sp.phone .nm-line{font-size:13px;padding:2px 2px}
+.app .bk-scroll.slid .tg.sp.phone .tg-name,.app .sp-list.slid .tg.sp.phone .tg-name{box-shadow:4px 0 8px -4px rgba(0,0,0,.25)}
+
+/* Backlog on phones: Name pinned, then Sprint (move), Assignee, Priority, Effort swipe sideways */
+.app .tg.sp.bk.phone{min-width:calc(var(--nm-w) + 540px)}
+.app .tg.sp.bk.phone .tg-row{grid-template-columns:var(--nm-w) 170px 96px 90px 100px 64px}
+.app .tg.sp.bk.phone .tg-row.sub{grid-template-columns:minmax(0,1fr)}
+.app .tg.sp.bk.phone .c-wbs,.app .tg.sp.bk.phone .h-wbs{display:none}
+.app .tg.sp.bk.phone .c-move,.app .tg.sp.bk.phone .h-move{order:2}
+.app .tg.sp.bk.phone .c-ass,.app .tg.sp.bk.phone .h-assignee{order:3}
+.app .tg.sp.bk.phone .c-pri,.app .tg.sp.bk.phone .h-priority{order:4}
+.app .tg.sp.bk.phone .c-eff,.app .tg.sp.bk.phone .h-effort{order:5}
+.app .tg.sp.bk.phone .c-open,.app .tg.sp.bk.phone .h-open{order:6}
+.app .tg.sp.bk.phone .c-move{display:block}
+.app .tg.sp.bk.phone .tg-h{font-size:11.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:600}
+.app .tg.sp.bk.phone .tg-h .tg-name{background:var(--bg)}
+.app .bk-scroll:has(.tg.bk.phone){border:1px solid var(--line);border-radius:8px;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
