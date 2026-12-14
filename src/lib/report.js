@@ -70,10 +70,11 @@ const sum = (l, f) => l.reduce((a, x) => a + nz(f(x)), 0);
 export function buildReport(S, o = {}) {
   const t0 = today();
   const W = windowOf(S, o, t0);
-  const sections = o.sections || SECTIONS.map(([id]) => id);
+  const noCost = !!o.noCost; // a delivery report for Team members and Viewers: no money and no budget-based index anywhere in the model
+  const sections = (o.sections || SECTIONS.map(([id]) => id)).filter((id) => !noCost || id !== 'cost');
   const on = (id) => sections.includes(id);
   const title = (o.title || '').trim() || (S.meta.name || 'Project') + ' – status report';
-  const R = { title, project: S.meta.name || 'Project', preparedBy: (o.preparedBy || '').trim(), notes: (o.notes || '').trim(), generated: new Date().toISOString(), sections: sections.slice() };
+  const R = { noCost, title, project: S.meta.name || 'Project', preparedBy: (o.preparedBy || '').trim(), notes: (o.notes || '').trim(), generated: new Date().toISOString(), sections: sections.slice() };
   if (!W) return Object.assign(R, { empty: 'This project has no sprints yet, so there is nothing to report.' });
   const { scope, sp, from, to, asOf } = W;
   const sps = S.sprints.filter((s) => W.ids.has(s.id));
@@ -141,7 +142,7 @@ export function buildReport(S, o = {}) {
   // chart
   try {
     if (scope === 'sprint' && bs) {
-      sch.chart = CH.lineChart({ ms: bs.ms, nowIdx: bs.nowIdx, label: 'Sprint burn-up in hours', unit: ' h', series: [
+      sch.chart = CH.lineChart({ w: 480, h: 240, ms: bs.ms, nowIdx: bs.nowIdx, label: 'Sprint burn-up in hours', unit: ' h', series: [
         { name: 'Scope (h)', color: CH.PAL.pv, values: bs.ms.map(() => bs.scope), dash: '5 4' }, { name: 'Ideal', color: CH.PAL.warn, values: bs.ideal }, { name: 'Done', color: CH.PAL.ev, values: bs.done }, { name: 'At recent pace', color: CH.PAL.ev, values: bs.proj, dash: '4 4' },
       ] });
       sch.chartNote = 'Hours of work: the scope of the sprint, the ideal line over its working days, and the hours actually finished.';
@@ -195,14 +196,14 @@ export function buildReport(S, o = {}) {
     try {
       const rows = [{ label: scope === 'sprint' ? 'Sprint budget' : 'Budget (BAC)', value: fig.bac, color: CH.PAL.muted }, { label: 'Planned value', value: fig.pv, color: CH.PAL.pv }, { label: 'Earned value', value: fig.ev, color: CH.PAL.ev }, { label: 'Actual cost', value: fig.ac, color: CH.PAL.ac }];
       if (fig.eac != null) rows.push({ label: 'Forecast at completion', value: fig.eac, color: fig.eac > fig.bac ? CH.PAL.bad : CH.PAL.good });
-      cost.compare = CH.hbars({ rows: rows.map((r) => ({ ...r, text: money(r.value) })), label: 'Budget, planned, earned, actual and forecast cost' });
+      cost.compare = CH.hbars({ rows: rows.map((r) => ({ ...r, text: money(r.value) })), label: 'Budget, planned, earned, actual and forecast cost', w: 380, labelW: 130, barH: 16 });
     } catch (e) { /* chart is optional */ }
     if (scope !== 'sprint' && R._series) {
       const s = R._series;
       let i0 = 0, i1 = s.ms.length - 1;
       if (scope === 'custom') { i0 = Math.max(0, s.ms.findIndex((m) => m >= pd(from))); const j = s.ms.map((m) => m <= pd(to)).lastIndexOf(true); i1 = j < 0 ? i1 : j; if (i1 - i0 < 2) { i0 = 0; i1 = s.ms.length - 1; } }
       const cut = (a) => a.slice(i0, i1 + 1);
-      cost.curve = CH.lineChart({ ms: cut(s.ms), nowIdx: s.nowIdx >= i0 && s.nowIdx <= i1 ? s.nowIdx - i0 : -1, label: 'Earned value against actual cost', refs: [{ value: fig.bac, label: 'Budget ' + money(fig.bac), color: CH.PAL.muted }], series: [{ name: 'Earned value', color: CH.PAL.ev, values: cut(s.ev) }, { name: 'Actual cost', color: CH.PAL.ac, values: cut(s.ac) }] });
+      cost.curve = CH.lineChart({ w: 480, h: 230, ms: cut(s.ms), nowIdx: s.nowIdx >= i0 && s.nowIdx <= i1 ? s.nowIdx - i0 : -1, label: 'Earned value against actual cost', refs: [{ value: fig.bac, label: 'Budget ' + money(fig.bac), color: CH.PAL.muted }], series: [{ name: 'Earned value', color: CH.PAL.ev, values: cut(s.ev) }, { name: 'Actual cost', color: CH.PAL.ac, values: cut(s.ac) }] });
     }
   }
   // spend by cost element
@@ -263,7 +264,7 @@ export function buildReport(S, o = {}) {
     const legend = sts.map((st, i) => ({ label: st.label, color: hex(st.color, i) }));
     if (rows.length) work.chart = CH.stackedRows({ rows, legend, label: 'Work items by status in each sprint' });
     const v = velocity(S).filter((r) => W.ids.has(r.id));
-    if (v.length > 1 || (v.length === 1 && scope === 'sprint')) work.velocityChart = CH.groupedBars({ rows: v.map((r) => ({ label: r.name, a: r.planned, b: r.done })), names: ['Planned hours', 'Done hours'], colors: [CH.PAL.pv, CH.PAL.good], fmt: (x) => hrsf(x) + ' h', label: 'Planned and done hours by sprint' });
+    if (v.length > 1 || (v.length === 1 && scope === 'sprint')) work.velocityChart = CH.groupedBars({ rows: v.map((r) => ({ label: r.name, a: r.planned, b: r.done })), names: ['Planned hours', 'Done hours'], colors: [CH.PAL.pv, CH.PAL.good], fmt: (x) => hrsf(x) + ' h', label: 'Planned and done hours by sprint', w: 440, labelW: 160 });
   } catch (e) { /* charts are optional */ }
   const backlog = leafTasks(S.backlog.tasks).filter((t) => !typeOf(S, t.type).milestone);
   work.backlog = scope === 'project' ? { n: backlog.length, hours: sum(backlog, (t) => t.effort) } : null;
@@ -292,16 +293,17 @@ export function buildReport(S, o = {}) {
 
   /* ---------- team workload (this report's work items) ---------- */
   const people = new Map();
-  const slot = (k) => { if (!people.has(k)) people.set(k, { name: k, open: 0, late: 0, openH: 0, done: 0, doneH: 0 }); return people.get(k); };
+  const slot = (k) => { if (!people.has(k)) people.set(k, { name: k, open: 0, late: 0, openH: 0, lateH: 0, done: 0, doneH: 0 }); return people.get(k); };
   items.forEach((x) => {
     const names = (x.t.assignees || []).map((id) => nameOf(S, id)).filter(Boolean);
     const list = names.length ? names : ['Unassigned'];
     list.forEach((nm) => {
       const p = slot(nm), h = nz(x.t.effort) / list.length;
-      if (done(x.t)) { p.done++; p.doneH += h; } else { p.open++; p.openH += h; if (x.t.due && x.t.due < asOf) p.late++; }
+      if (done(x.t)) { p.done++; p.doneH += h; } else { p.open++; p.openH += h; if (x.t.due && x.t.due < asOf) { p.late++; p.lateH += h; } }
     });
   });
-  R.team = { rows: [...people.values()].sort((a, b) => b.openH - a.openH || b.doneH - a.doneH).map((p) => ({ ...p, openH: Math.round(p.openH * 10) / 10, doneH: Math.round(p.doneH * 10) / 10 })) };
+  R.team = { rows: [...people.values()].sort((a, b) => b.openH - a.openH || b.doneH - a.doneH).map((p) => ({ ...p, openH: Math.round(p.openH * 10) / 10, lateH: Math.round(p.lateH * 10) / 10, doneH: Math.round(p.doneH * 10) / 10 })) };
+  try { R.team.chart = CH.workload({ rows: R.team.rows.slice(0, 12), label: 'Hours by person: done, open and overdue' }); } catch (e) { /* chart is optional */ }
 
   /* ---------- risks and issues (the RAID log belongs to the whole project) ---------- */
   const rm = riskMatrix(S);
@@ -310,7 +312,7 @@ export function buildReport(S, o = {}) {
   const openRaid = (S.raid || []).filter((r) => r.status !== 'Closed');
   const openRisks = openRaid.filter((r) => r.type === 'Risk');
   const hi = openRisks.filter((r) => rScore(r) >= 15).length, me = openRisks.filter((r) => rScore(r) >= 8 && rScore(r) < 15).length, lo = openRisks.filter((r) => rScore(r) > 0 && rScore(r) < 8).length;
-  const rdRow = (r) => ({ id: r.id, type: r.type, desc: r.desc || '(no description)', owner: r.owner || '–', rating: band(rScore(r)), score: rScore(r) || null, exposure: r.type === 'Risk' && r.probPct != null && r.cost != null ? r.probPct * r.cost : null, status: r.status, due: r.due || '', resp: r.resp || '', overdue: !!(r.due && r.due < asOf) });
+  const rdRow = (r) => ({ id: r.id, type: r.type, desc: r.desc || '(no description)', owner: nameOf(S, r.owner) || r.owner || '–', rating: band(rScore(r)), score: rScore(r) || null, exposure: r.type === 'Risk' && r.probPct != null && r.cost != null ? r.probPct * r.cost : null, status: r.status, due: r.due || '', resp: r.resp || '', overdue: !!(r.due && r.due < asOf) });
   const created = (S.activity || []).filter((e) => e.cat === 'raid' && e.act === 'created' && e.at && e.at.slice(0, 10) >= from && e.at.slice(0, 10) <= asOf);
   R.risks = {
     scopeNote: scope === 'project' ? '' : 'The RAID log belongs to the whole project, so this section is the same in every report.',
@@ -371,7 +373,7 @@ export function buildReport(S, o = {}) {
   add('Work progress', work.pct != null && work.pct >= 0.999 ? 'good' : 'neutral', nDone + ' of ' + items.length + ' work items are done (' + hrsf(H.done) + ' of ' + hrsf(hTotal) + ' planned hours), ' + inProg + ' in progress.' + (work.sprintsDone ? ' ' + work.sprintsDone.done + ' of ' + work.sprintsDone.total + ' sprints are complete.' : '') + (work.completedInPeriod ? ' ' + plural(work.completedInPeriod.n, 'item') + ' (' + hrsf(work.completedInPeriod.hours) + ' h) finished in this period.' : ''));
   add('Pending tasks', pend.lateN === 0 ? 'good' : pend.lateN <= 3 ? 'warn' : 'bad', pend.open === 0 ? 'No work items are pending.' : plural(pend.lateN, 'open work item') + ' ' + (pend.lateN === 1 ? 'is' : 'are') + ' overdue and ' + pend.soonN + (pend.soonN === 1 ? ' falls' : ' fall') + ' due in the next 7 days; ' + pend.noDueN + ' open ' + (pend.noDueN === 1 ? 'item has' : 'items have') + ' no due date.' + (pend.blocked.length ? ' ' + plural(pend.blocked.length, 'item') + ' ' + (pend.blocked.length === 1 ? 'is' : 'are') + ' blocked by a dependency.' : ''));
   const openIssuesN = openRaid.filter((r) => r.type === 'Issue').length;
-  add('Risks and issues', hi ? (hi >= 3 ? 'bad' : 'warn') : 'good', plural(openRisks.length, 'open risk') + ' (' + hi + ' high, ' + me + ' medium, ' + lo + ' low)' + (rm.emv.length ? '; their expected cost is ' + money(rm.emvTotal) + ' against a contingency reserve of ' + money(rm.contingency) : '') + '. ' + plural(openIssuesN, 'open issue') + ', ' + plural(openRaid.filter((r) => r.due && r.due < asOf).length, 'overdue RAID item') + '.');
+  add('Risks and issues', hi ? (hi >= 3 ? 'bad' : 'warn') : 'good', plural(openRisks.length, 'open risk') + ' (' + hi + ' high, ' + me + ' medium, ' + lo + ' low)' + (rm.emv.length && !noCost ? '; their expected cost is ' + money(rm.emvTotal) + ' against a contingency reserve of ' + money(rm.contingency) : '') + '. ' + plural(openIssuesN, 'open issue') + ', ' + plural(openRaid.filter((r) => r.due && r.due < asOf).length, 'overdue RAID item') + '.');
   R.keyPoints = pts;
 
   // what leadership may need to decide or act on
@@ -429,6 +431,149 @@ export function buildReport(S, o = {}) {
     scope === 'custom' ? 'SPI and CPI are cumulative to the as-of date. “In this period” figures show what moved inside the chosen dates.' : '',
     'Working days leave out weekly off days, holidays and sprint-only off days.',
   ].filter(Boolean);
+
+  /* ---------- the dashboard: page one, the section charts and the written insights ---------- */
+  const fcHead = (() => { // the one forecast finish the report leads with: the SPI forecast for a project, the recent pace for a sprint
+    if (scope === 'sprint') return bs && bs.finish ? { end: bs.finish, slip: bs.slip, how: 'at the pace of the last 14 days' } : null;
+    const sf = spiFinish(S, asOf);
+    if (sf && !noCost) return { end: sf.forecastEnd, slip: sf.slipDays, hi: bs && bs.mc && bs.mc.p80 > sf.forecastEnd ? bs.mc.p80 : null, how: 'at the current rate of progress' };
+    if (bs && bs.mc && bs.mc.p50) return { end: bs.mc.p50, slip: days(planEnd, bs.mc.p50), hi: bs.mc.p80, how: 'simulated from past weekly output' };
+    return bs && bs.finish ? { end: bs.finish, slip: bs.slip, how: 'at the pace of the last 14 days' } : null;
+  })();
+  // burn-up: planned hours piling up to each sprint's end, and the hours of finished work items by date
+  let burn = '', burnData = null;
+  try {
+    const ord = sps.filter((s) => hasValidDates(s)).sort((a, b) => (a.end < b.end ? -1 : 1));
+    if (ord.length) {
+      let cum = 0;
+      const plan = [[pd(ord[0].start), 0]];
+      ord.forEach((s) => { const h = sprintHours(S, s); cum += h.planned > 0 ? h.planned : h.items; plan.push([pd(s.end), cum]); });
+      const finished = items.filter((x) => done(x.t)).map((x) => ({ d: doneDate(x.t) || asOf, h: nz(x.t.effort) }));
+      const doneBy = (d) => finished.reduce((a, f) => a + (f.d <= d ? f.h : 0), 0);
+      const pts = [];
+      for (let d = ord[0].start; d < asOf; d = addDays(d, 7)) pts.push([pd(d), doneBy(d)]);
+      pts.push([pd(asOf), doneBy(asOf)]);
+      // the same burn-up as plain numbers, for the Markdown file's chart: one point per sprint end, plus today
+      const cats = [ord[0].start].concat(ord.map((sp) => sp.end)).filter((d) => d !== asOf).concat([asOf]).sort();
+      const planAt = (d) => { const t = pd(d); for (let i = 1; i < plan.length; i++) if (t <= plan[i][0]) { const [t0, v0] = plan[i - 1], [t1, v1] = plan[i]; return t1 > t0 ? v0 + ((v1 - v0) * (t - t0)) / (t1 - t0) : v1; } return cum; };
+      burnData = { labels: cats.map((d) => (d === asOf ? 'Today' : fdate(d))), plan: cats.map((d) => Math.round(planAt(d))), done: cats.filter((d) => d <= asOf).map((d) => Math.round(doneBy(d))), scope: Math.round(cum) };
+      burn = CH.burnUp({ plan, done: pts, scope: cum, now: pd(asOf), planEnd: pd(ord[ord.length - 1].end), fcEnd: fcHead ? pd(fcHead.end) : null, fcHi: fcHead && fcHead.hi ? pd(fcHead.hi) : null, label: 'Burn-up: hours done against the plan, with the forecast finish' });
+    }
+  } catch (e) { /* chart is optional */ }
+  const nextMs = ms.find((m) => !m.done && m.date >= asOf);
+  const D = { burn, burnData, tiles: [], pills: [], insights: [] };
+  D.donutCenter = items.length ? pc(nDone / items.length, 0) : '–';
+  D.donut = CH.donut({ rows: work.byStatus, bare: true, label: 'Work items by status' });
+  const fcTile = fcHead
+    ? { l: 'Forecast finish', v: fdate(fcHead.end), s: (fcHead.slip > 0 ? plural(fcHead.slip, 'day') + ' after the ' + fdate(planEnd) + ' plan' : fcHead.slip < 0 ? plural(-fcHead.slip, 'day') + ' early' : 'on the planned date') + (fcHead.hi ? '; 80% sure by ' + fdate(fcHead.hi) : ''), cls: fcHead.slip > 7 ? 'bad' : fcHead.slip > 0 ? 'warn' : 'good' }
+    : { l: 'Forecast finish', v: '–', s: 'not enough finished work to forecast', cls: 'neutral' };
+  const riskTile = { l: 'Open risks', v: String(openRisks.length), s: hi + ' high · ' + me + ' medium · ' + lo + ' low', cls: hi ? (hi >= 3 ? 'bad' : 'warn') : 'good' };
+  if (!noCost) {
+    D.pills = [['Overall', R.status.overall.cls, R.status.overall.label, ''], ['Schedule', spiCls, SCHED[spiCls], fig.spi != null ? 'SPI ' + x2(fig.spi) : ''], ['Cost', cpiCls, COST[cpiCls], fig.cpi != null ? 'CPI ' + x2(fig.cpi) : '']];
+    D.tiles = [
+      fig.ok ? { l: 'Progress', v: pc(fig.earnedPct, 0), s: 'earned · ' + pc(fig.plannedPct, 0) + ' planned', cls: spiCls, bar: [fig.plannedPct, fig.earnedPct] } : { l: 'Progress', v: work.pct == null ? '–' : pc(work.pct, 0), s: 'of planned hours done', bar: [0, work.pct || 0] },
+      { l: 'Schedule (SPI)', v: fig.ok && fig.spi != null ? x2(fig.spi) : '–', s: 'target 1.00', gauge: CH.gauge({ value: fig.ok ? fig.spi : null, cls: spiCls, bare: true, label: 'Schedule performance index' }) },
+      { l: 'Cost (CPI)', v: fig.ok && fig.cpi != null ? x2(fig.cpi) : '–', s: 'target 1.00', gauge: CH.gauge({ value: fig.ok ? fig.cpi : null, cls: cpiCls, bare: true, label: 'Cost performance index' }) },
+      fcTile,
+      { l: 'Forecast cost', v: fig.eac == null ? '–' : money(fig.eac), s: fig.vac == null ? 'needs recorded cost' : fig.vac >= 0 ? money(fig.vac) + ' under budget' : money(-fig.vac) + ' over budget', cls: fig.vac == null ? 'neutral' : fig.vac >= 0 ? 'good' : 'bad' },
+      riskTile,
+    ];
+  } else {
+    const hCls = work.pct == null || !bs ? 'neutral' : fcHead && fcHead.slip > 7 ? 'bad' : fcHead && fcHead.slip > 0 ? 'warn' : 'good';
+    D.pills = [['Delivery', hCls, { good: 'On track', warn: 'Slightly behind', bad: 'Behind schedule', neutral: 'Not enough data' }[hCls], ''], ['Work done', 'neutral', hrsf(H.done) + ' of ' + hrsf(hTotal) + ' h', ''], ['Overdue', pend.lateN ? (pend.lateN > 3 ? 'bad' : 'warn') : 'good', plural(pend.lateN, 'item'), pend.lateN ? hrsf(pend.lateHours) + ' h past due' : '']];
+    D.tiles = [
+      { l: 'Progress', v: work.pct == null ? '–' : pc(work.pct, 0), s: 'of planned hours done', bar: [0, work.pct || 0] },
+      { l: 'Work items done', v: nDone + ' / ' + items.length, s: inProg + ' in progress' },
+      { l: 'Overdue items', v: String(pend.lateN), s: hrsf(pend.lateHours) + ' h past their due date', cls: pend.lateN ? (pend.lateN > 3 ? 'bad' : 'warn') : 'good' },
+      fcTile,
+      nextMs ? { l: 'Next milestone', v: nextMs.name, s: fdate(nextMs.date) + ' · ' + nextMs.state.toLowerCase() } : { l: 'Next milestone', v: '–', s: 'none ahead' },
+      riskTile,
+    ];
+  }
+  // sprint progress rows (hours: share of the sprint's time gone, share of its hours done)
+  try { if (sch.sprints.length) work.bullets = CH.bullets({ rows: sch.sprints.map((s) => ({ label: s.name, planned: s.plannedPct, earned: s.plannedH > 0 ? s.doneH / s.plannedH : s.earnedPct, cls: s.cls === 'bad' || s.status === 'Overdue' ? 'bad' : s.status === 'Complete' ? 'good' : s.cls === 'warn' ? 'warn' : 'neutral', text: s.status === 'Not started' ? '–' : pc(s.plannedH > 0 ? s.doneH / s.plannedH : s.earnedPct || 0, 0) })), label: 'Sprint progress: share of time gone and share of hours done' }); } catch (e) { /* chart is optional */ }
+  if (!noCost && fig.ok && fig.eac != null && cost.reserve) { try { cost.reserveChart = CH.reserveMeter({ reserve: cost.reserve.contingency, overrun: fig.eac - fig.bac, risk: rm.emv.length ? rm.emvTotal : 0, fmt: money, label: 'Contingency reserve against the forecast overrun and the expected cost of risks' }); } catch (e) { /* chart is optional */ } }
+
+  /* insights: a few plain sentences that join figures the sections show apart, each with a suggested action. Rules only, no guessing. */
+  const ins = (area, tone, title, text, action) => D.insights.push({ area, tone, title, text, action: action || '' });
+  const lateSprints = sprintRows.filter((r) => r.status === 'Overdue');
+  const lateOpen = lateSprints.reduce((a, r) => a + items.filter((x) => x.s.id === r.id && !done(x.t)).length, 0);
+  { // schedule
+    const parts = [];
+    if (!noCost && fig.ok) parts.push(pc(fig.earnedPct, 0) + ' of the planned work is done against ' + pc(fig.plannedPct, 0) + ' due by ' + fdate(asOf) + ' (SPI ' + x2(fig.spi) + ').');
+    else if (work.pct != null) parts.push(hrsf(H.done) + ' of ' + hrsf(hTotal) + ' planned hours are done (' + pc(work.pct, 0) + ').');
+    if (lateSprints.length) parts.push(lateSprints.map((r) => r.name).join(' and ') + ' ended with ' + plural(lateOpen, 'item') + ' still open.');
+    if (sch.lateMilestones) parts.push(ms.filter((m) => !m.done && m.date < asOf).slice(0, 2).map((m) => m.name + ' is ' + m.state.toLowerCase()).join('; ') + '.');
+    if (fcHead) parts.push('Forecast finish ' + fcHead.how + ': ' + fdate(fcHead.end) + (fcHead.hi ? ' (80% sure by ' + fdate(fcHead.hi) + ')' : '') + '.');
+    const more = scope !== 'sprint' && fcHead && bs && bs.finish && Math.abs(days(fcHead.end, bs.finish)) > 30 ? 'The pace of the last 14 days alone points to ' + fdate(bs.finish) + '; that short window is less reliable.' : '';
+    const slip = fcHead ? fcHead.slip : 0;
+    const tone = slip > 7 || lateSprints.length || sch.lateMilestones ? 'bad' : slip > 0 ? 'warn' : fcHead ? 'good' : 'neutral';
+    const title = !fcHead ? 'Schedule: not enough finished work to forecast' : slip > 13 ? 'Schedule: about ' + Math.round(slip / 7) + ' weeks late' : slip > 0 ? 'Schedule: ' + plural(slip, 'day') + ' late' : 'Schedule: on course for the planned end';
+    const action = lateSprints.length ? 'Decide whether to move the open work of ' + lateSprints.map((r) => r.name).join(' and ') + ' into the next sprint, or re-plan the end date.' : slip > 7 ? 'Agree a recovery plan: reduce scope or add capacity.' : '';
+    if (parts.length) { ins('schedule', tone, title, parts.join(' '), action); if (more) D.insights[D.insights.length - 1].more = more; }
+  }
+  { // delivery rate: the last two ended sprints against the ones before
+    const ended = sprintRows.filter((r) => r.end && r.end < asOf && r.plannedH > 0).sort((a, b) => (a.end < b.end ? -1 : 1));
+    if (ended.length >= 3) {
+      const rec = ended.slice(-2), old = ended.slice(0, -2);
+      const rate = rec.reduce((a, r) => a + r.doneH, 0) / rec.length, before = old.reduce((a, r) => a + r.doneH, 0) / old.length;
+      const left = Math.max(0, hTotal - H.done), remaining = sprintRows.filter((r) => r.end >= asOf).length;
+      if (before > 0 && rate < before * 0.8) {
+        const need = rate > 0 ? Math.ceil((left / rate) * 2) / 2 : null;
+        ins('work', rate < before * 0.6 ? 'bad' : 'warn', 'Delivery rate has dropped by ' + pc(1 - rate / before, 0), 'The last two sprints finished ' + hrsf(rate) + ' h each on average, against ' + hrsf(before) + ' h before. ' + (need != null ? 'At that rate the ' + hrsf(left) + ' h left need about ' + need + ' sprints; ' + plural(remaining, 'sprint') + ' remain.' : ''), 'Find what slowed the last two sprints, then reduce scope or add capacity.' + (work.backlog && work.backlog.n ? ' The backlog holds another ' + hrsf(work.backlog.hours) + ' h.' : ''));
+      }
+    }
+  }
+  if (!noCost && fig.ok && fig.eac != null && fig.ac > 0) { // cost
+    const over = fig.eac - fig.bac, emv = rm.emv.length ? rm.emvTotal : 0, res = cost.reserve ? cost.reserve.contingency : 0;
+    const unb = scope === 'project' ? cost.elements.filter((e) => !(e.planned > 0) && e.actual > 0) : [];
+    const ub = unb.length ? ' ' + unb.map((e) => e.name + ' (' + money(e.actual) + ')').join(' and ') + (unb.length === 1 ? ' was' : ' were') + ' spent with no planned amount.' : '';
+    if (over > 0) ins('cost', cost.reserve && over + emv > res ? 'bad' : 'warn', cost.reserve && over + emv > res ? 'Cost: the overrun is bigger than the reserve' : 'Cost: forecast over budget', money(Math.round(fig.ac)) + ' spent for ' + money(Math.round(fig.ev)) + ' of earned work (CPI ' + x2(fig.cpi) + '). At this rate the ' + noun + ' ends ' + money(over) + ' over budget' + (cost.reserve ? (emv ? '; with ' + money(emv) + ' expected cost of open risks that is ' + money(over + emv) : '') + ' against a ' + money(res) + ' contingency reserve.' : '.') + ub, 'Agree a cost recovery plan' + (cost.reserve && cost.reserve.management ? ', or decide whether to use the management reserve (' + money(cost.reserve.management) + ').' : '.') + (unb.length ? ' Add budget lines for the unplanned costs through a change request.' : ''));
+    else ins('cost', unb.length ? 'warn' : 'good', 'Cost: within budget', money(Math.round(fig.ac)) + ' spent for ' + money(Math.round(fig.ev)) + ' of earned work (CPI ' + x2(fig.cpi) + '); forecast ' + money(-over) + ' under budget.' + ub, unb.length ? 'Add budget lines for the unplanned costs through a change request.' : '');
+  }
+  { // workload
+    const rows = R.team.rows.filter((p) => p.name !== 'Unassigned' && p.openH > 0), totalOpen = R.team.rows.reduce((a, p) => a + p.openH, 0);
+    const un = R.team.rows.find((p) => p.name === 'Unassigned');
+    if (rows.length >= 2 && totalOpen > 0) {
+      const top = rows[0], low = rows[rows.length - 1];
+      if (top.openH / totalOpen >= 0.3 && top.openH >= low.openH * 1.5) ins('team', top.late ? 'warn' : 'neutral', 'Workload: ' + top.name + ' holds ' + pc(top.openH / totalOpen, 0) + ' of the open work', top.name + ' has ' + hrsf(top.openH) + ' h open' + (top.late ? ' and ' + plural(top.late, 'overdue item') : '') + '; ' + low.name + ' has ' + hrsf(low.openH) + ' h.' + (un && un.openH ? ' ' + hrsf(un.openH) + ' h of open work has no one assigned.' : ''), 'Move work from ' + top.name + ' to ' + low.name + ' or someone with free capacity.');
+    }
+  }
+  { // risks
+    const noResp = openRisks.filter((r) => rScore(r) >= 8 && !r.resp), late = openRaid.filter((r) => r.due && r.due < asOf);
+    if (hi || noResp.length || late.length) {
+      const top = openRisks.slice().sort((a, b) => rScore(b) - rScore(a))[0];
+      ins('risks', hi ? (hi >= 3 ? 'bad' : 'warn') : 'warn', 'Risks: ' + plural(hi, 'high risk') + (noResp.length ? ', ' + noResp.length + ' without a response' : '') + (late.length ? ', ' + late.length + ' overdue' : ''),
+        (top && rScore(top) >= 15 ? 'Top risk ' + top.id + ': ' + (top.desc || 'no description') + ' (' + top.p + '×' + top.i + ').' : '') + (noResp.length ? ' No response is recorded for ' + noResp.map((r) => r.id).join(', ') + '.' : '') + (late.length ? ' Past their due date: ' + late.slice(0, 4).map((r) => r.id).join(', ') + '.' : ''),
+        (noResp.length ? 'Owners record a response for ' + noResp.map((r) => r.id).join(', ') + '. ' : '') + (late.length ? 'Review the overdue RAID items this week.' : ''));
+    }
+  }
+  const rank = { bad: 0, warn: 1, neutral: 2, good: 3 };
+  D.insights.forEach((x) => { x.text = x.text.trim(); x.action = x.action.trim(); });
+  D.top = D.insights.slice().sort((a, b) => rank[a.tone] - rank[b.tone]).slice(0, 3);
+  D.nextMilestone = nextMs || null;
+  R.dash = D;
+
+  /* ---------- a delivery report: take out every money figure and budget-based index ---------- */
+  if (noCost) {
+    delete R.cost;
+    R.fig = { ok: false };
+    R.status = { overall: { cls: D.pills[0][1], label: D.pills[0][2] }, schedule: { cls: D.pills[0][1], label: D.pills[0][2], spi: null }, cost: { cls: 'neutral', label: '', cpi: null } };
+    sch.kpis = [];
+    if (scope !== 'sprint') { sch.chart = ''; sch.chartNote = ''; }
+    sch.forecast = sch.forecast.filter((f) => !/SPI/.test(f.l));
+    sch.sprints = sch.sprints.map(({ budget, pv, ev, ac, spi, cpi, ...r }) => r);
+    R.risks.kpis = R.risks.kpis.filter((k) => !/cost/i.test(k.l));
+    delete R.risks.emvTotal; delete R.risks.contingency;
+    ['top', 'issues', 'overdue'].forEach((k) => { R.risks[k] = R.risks[k].map((r) => ({ ...r, exposure: null })); });
+    const crc = (c) => ({ ...c, cost: null });
+    R.changes = { ...R.changes, awaiting: R.changes.awaiting.map(crc), approved: R.changes.approved.map(crc), implementedInPeriod: R.changes.implementedInPeriod.map(crc), awaitingCost: null, approvedCost: null };
+    R.keyPoints = R.keyPoints.filter((p) => p.area !== 'Cost' && !/\$|SPI|CPI|budget/i.test(p.text));
+    if (work.pct != null) R.keyPoints.unshift({ area: 'Schedule', tone: D.pills[0][1], text: hrsf(H.done) + ' of ' + hrsf(hTotal) + ' planned hours are done (' + pc(work.pct, 0) + ')' + (fcHead ? '; forecast finish ' + fdate(fcHead.end) + ' against ' + fdate(planEnd) + ' planned.' : '.') });
+    R.decisions = R.decisions.filter((d) => d.tag !== 'Cost' && !/SPI|CPI/.test(d.text)).map((d) => ({ ...d, text: d.text.replace(/: [−-]?\$[\d,.]+, /, ': ') }));
+    R.calc = [];
+    R.quality = R.quality.filter((q) => !/cost|budget/i.test(q.text));
+  }
   delete R._series;
   delete fig.E;
   delete fig.sprint;
