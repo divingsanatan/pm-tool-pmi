@@ -880,7 +880,7 @@ export default function SprintView() {
         </div>
         </>
       ) : (
-        <Board tasks={boardTasks} onOpen={setOpen} onAdd={(status, name) => tk.add(c.id, { name, status })} />
+        <Board tasks={boardTasks} all={leaves} onOpen={setOpen} onAdd={(status, name) => tk.add(c.id, { name, status })} />
       )}
 
       {open && <TaskDrawer taskId={open} onClose={() => setOpen(null)} onOpen={setOpen} />}

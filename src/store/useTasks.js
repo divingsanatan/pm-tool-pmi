@@ -10,6 +10,7 @@ import { blankCr, currentBaseline, sprintCrs } from '../lib/change';
 import { calendarOf, offDayInfo, workDaysAfter } from '../lib/offdays';
 import { deleteDepNote, depsOfDeleted, dropDepRaid, hasBaseline, statusGate } from '../lib/deps';
 import { newLoadIssues } from '../lib/loadGuard';
+import { wipHard, wipHits, wipText } from '../lib/wip';
 import { baselinedDates, clampDates, datePatchViolations, dateCrOf, gapWindow, hoursCrOf, hoursLocked, inWin, nextFreeDay, outsideBaseline, rollover, sane, sprintClash, sprintCovers, tasksOutside, windowOf } from '../lib/sprintGuard';
 
 const plural = (n, a, b) => (n === 1 ? a : b);
@@ -582,10 +583,28 @@ export function useTasks() {
           const c = containerById(p, cid);
           if (c) c.tasks.push(makeTask(p, { ...fields, id, ...(cid === 'backlog' ? { status: '' } : {}) }));
         };
-        if (cid !== 'backlog' && nz(fields.effort) > 0 && guardHours(run, { cause: [id] })) return id;
-        if (cid !== 'backlog' && (fields.assignees || []).length && guardLoad(run, () => warnOffDays([id], fields))) return id;
-        update(run);
-        warnOffDays([id], fields);
+        const proceed = () => {
+          if (cid !== 'backlog' && nz(fields.effort) > 0 && guardHours(run, { cause: [id] })) return;
+          if (cid !== 'backlog' && (fields.assignees || []).length && guardLoad(run, () => warnOffDays([id], fields))) return;
+          update(run);
+          warnOffDays([id], fields);
+        };
+        // a new item counts against the WIP limit of the status it starts in
+        if (cid !== 'backlog' && !fields.parent) {
+          const S0 = sRef.current;
+          const st = fields.status || firstOpenStatus(S0);
+          const over = wipHits(S0, [], st, { [cid]: 1 });
+          if (over.length) {
+            const wtxt = wipText(over, false);
+            if (wipHard(S0)) {
+              say({ id: 'guard', tone: 'warn', ttl: 8000, text: wtxt + ' The limit is strict in this project, so the work item was not added.' });
+              return id;
+            }
+            withDecision({ text: wtxt + ' Add it anyway?', actions: [{ label: 'Add anyway', primary: true, onClick: () => { clear(); proceed(); } }] });
+            return id;
+          }
+        }
+        proceed();
         return id;
       },
       // a new work item under another one (its type steps down the ladder: epic > feature > story > task > subtask)
@@ -704,13 +723,22 @@ export function useTasks() {
           );
         // Dependency warning (like ClickUp's): when the change would start or finish an item before its predecessor allows it,
         // ask first. The user can go ahead anyway; the link then shows as a conflict in the Dependencies view, as before.
+        // The WIP limit of the target status is checked here too, so every way into a status (board, list, drawer, bulk bar) is covered.
+        // Soft: one question together with the dependency warning. Hard: the change is refused.
         const apply = (set) => {
-          const hits = statusGate(sRef.current, set, statusId);
-          if (!hits.length) return void write(set);
+          const S1 = sRef.current;
+          const over = wipHits(S1, set, statusId);
+          const wtxt = over.length ? wipText(over, over.length > 1) : '';
+          if (over.length && wipHard(S1)) {
+            say({ id: 'guard', tone: 'warn', ttl: 8000, text: wtxt + ' The limit is strict in this project, so nothing was changed. Finish or move an item first, or ask an Admin or PM to raise the limit.' });
+            return;
+          }
+          const hits = statusGate(S1, set, statusId);
+          if (!hits.length && !over.length) return void write(set);
           const shown = hits.slice(0, 3).map((h) => h.text).join(' ');
           const more = hits.length > 3 ? ' And ' + (hits.length - 3) + ' more.' : '';
           withDecision({
-            text: shown + more + ' Set ' + (set.length === 1 ? 'it' : 'them') + ' to ' + target.label + ' anyway?',
+            text: (wtxt ? wtxt + ' ' : '') + shown + more + ' ' + (over.length && !hits.length ? 'Move ' + (set.length === 1 ? 'it' : 'them') + ' anyway?' : 'Set ' + (set.length === 1 ? 'it' : 'them') + ' to ' + target.label + ' anyway?'),
             actions: [{ label: 'Set to ' + target.label + ' anyway', primary: true, onClick: () => { clear(); write(set); } }],
           });
         };

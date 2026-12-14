@@ -265,6 +265,12 @@ button.pill.st-Done{background:var(--good-bg);color:var(--good)}
 .k-title{font-weight:600;margin-bottom:8px;overflow-wrap:anywhere}
 .k-title.done{color:var(--muted);text-decoration:line-through}
 .k-meta{gap:8px}
+.k-wip{margin-left:auto;font-size:12px;padding:1px 7px;border-radius:999px;border:1px solid var(--line);color:var(--muted)}
+.k-wip.full{color:var(--warn);border-color:var(--warn)}
+.k-wip.bad{color:#fff;background:var(--bad);border-color:var(--bad);font-weight:600}
+.k-sum{margin:-6px 2px 2px;font-size:12px}
+.k-over{color:var(--bad);font-weight:600}
+.kcol.wip-over{border-color:var(--bad);box-shadow:inset 0 0 0 1px var(--bad)}
 
 /* task drawer */
 .drawer-bg{position:fixed;inset:0;background:rgba(0,0,0,.3);z-index:60}

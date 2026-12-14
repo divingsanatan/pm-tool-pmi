@@ -4,10 +4,13 @@ import { Cell } from './Field';
 import Menu from './Menu';
 import { StatusIcon } from './Bits';
 import { STATUS_COLORS, allContainers, statusesOf, uid } from '../lib/tasks';
+import { canSeeSettings } from '../lib/access';
 
 // Add, rename, recolour, reorder and delete the task statuses of the current project
 export default function StatusManager() {
-  const { S, update } = useStore();
+  const { S, update, role } = useStore();
+  const mayLimit = canSeeSettings(role); // WIP limits: Admin and Project Manager
+  const hard = !!(S.meta && S.meta.wipHard);
   const [armed, setArmed] = useState(null);
   const sts = statusesOf(S);
   const counts = {};
@@ -64,6 +67,11 @@ export default function StatusManager() {
               <label className="stm-pct">Counts as
                 <Cell value={st.done ? 1 : st.pct} type="pct" cls="n w-sm" disabled={st.done} label={st.label + ' percent complete'} onCommit={(v) => patch(i, { pct: v == null ? 0 : Math.max(0, Math.min(0.99, v)) })} />%
               </label>
+              {!st.done && (
+                <label className="stm-pct" title={mayLimit ? 'The most work items this status may hold on one sprint board. Leave empty for no limit.' : 'Only an Admin or Project Manager can change the limit'}>Max items
+                  <Cell value={st.wip > 0 ? st.wip : null} type="num" min={0} cls="n w-sm" placeholder="–" disabled={!mayLimit} label={st.label + ' work-in-progress limit'} onCommit={(v) => patch(i, { wip: v > 0 ? Math.floor(v) : null })} />
+                </label>
+              )}
               <span className="msg stm-n" title="Tasks in this status">{n} task{n === 1 ? '' : 's'}</span>
               <span className="stm-act">
                 <button className="x" onClick={() => move(i, -1)} disabled={i === 0} aria-label="Move up">↑</button>
@@ -82,6 +90,16 @@ export default function StatusManager() {
             </div>
           );
         })}
+      </div>
+      <div className="stm-wip">
+        <p className="hint" style={{ margin: '14px 0 6px' }}>
+          <b>Max items</b> is a work-in-progress limit: the most work items a status may hold on one sprint board (only the lowest-level items count, like on the Board).
+          Finished statuses have no limit. Going over the limit asks first; the column turns red.
+        </p>
+        <label className="stm-chk" title={mayLimit ? '' : 'Only an Admin or Project Manager can change this'}>
+          <input type="checkbox" checked={hard} disabled={!mayLimit} onChange={(e) => update((p) => void (p.meta.wipHard = e.target.checked))} />
+          Strict limit: refuse moves and new items over the limit instead of asking (closing a sprint can still move its open items)
+        </label>
       </div>
       <div className="row" style={{ marginTop: 12 }}>
         <button className="btn primary" onClick={add}>+ Add status</button>
