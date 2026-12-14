@@ -6,7 +6,7 @@ import { TagChip } from '../components/Pickers';
 import { findTask, isDoneStatus, nameOf, statusesOf, typeOf } from '../lib/tasks';
 import { fdate, today } from '../lib/dates';
 import { hrsf, nz } from '../lib/format';
-import { wipHard, wipOf } from '../lib/wip';
+import { wipHard, wipHoursOf, wipOf, wipState } from '../lib/wip';
 
 function Card({ t, onOpen }) {
   const { S } = useStore();
@@ -43,10 +43,13 @@ function Column({ s, tasks, all, onOpen, onAdd }) {
   const tk = useTasks();
   const { S } = useStore();
   const limit = wipOf(S, s.id);
+  const hlimit = wipHoursOf(S, s.id);
   const n = all.length;
   const hrs = all.reduce((a, t) => a + nz(t.effort), 0);
-  const overLimit = limit && n > limit;
-  const atLimit = limit && n === limit;
+  const state = wipState({ n, h: hrs }, limit, hlimit);
+  const overLimit = state === 'over';
+  const nState = wipState({ n, h: 0 }, limit, null);
+  const hState = wipState({ n: 0, h: hrs }, null, hlimit);
   const filtered = tasks.length !== n;
   const [over, setOver] = useState(false);
   const [adding, setAdding] = useState(false);
@@ -68,16 +71,20 @@ function Column({ s, tasks, all, onOpen, onAdd }) {
     >
       <div className="k-hd">
         <StatusIcon status={s} size={16} /><b>{s.label}</b>
-        {limit ? (
+        {limit || hlimit ? (
           <span
-            className={'k-wip mono' + (overLimit ? ' bad' : atLimit ? ' full' : '')}
-            title={'WIP limit: at most ' + limit + ' work item' + (limit === 1 ? '' : 's') + ' in ' + s.label + (wipHard(S) ? ' (strict: moves over the limit are refused)' : ' (going over asks first)')}
-          >{n} / {limit}</span>
+            className={'k-wip mono' + (overLimit ? ' bad' : state === 'full' ? ' full' : '')}
+            title={'WIP limit for ' + s.label + ': ' + [limit && 'at most ' + limit + ' work item' + (limit === 1 ? '' : 's'), hlimit && 'at most ' + hrsf(hlimit) + ' h of work'].filter(Boolean).join(' and ') + '. Whichever is reached first counts.' + (wipHard(S) ? ' Strict: moves over the limit are refused.' : ' Going over asks first.')}
+          >
+            {limit ? <span className={nState ? 'k-hit' : ''}>{n}/{limit}</span> : null}
+            {limit && hlimit ? ' · ' : null}
+            {hlimit ? <span className={hState ? 'k-hit' : ''}>{hrsf(hrs)}/{hrsf(hlimit)} h</span> : null}
+          </span>
         ) : null}
       </div>
       <div className="k-sum msg" title={(s.done ? 'Estimated hours of the work finished in this column' : 'Estimated hours of the work still in this column') + '. Only the lowest-level items count, so a parent and its child items are never added twice.'}>
         {filtered ? tasks.length + ' of ' + n : n} item{n === 1 ? '' : 's'} · {hrsf(hrs)} h{s.done ? ' done' : ''}
-        {overLimit ? <span className="k-over"> · {n - limit} over limit</span> : null}
+        {overLimit ? <span className="k-over"> · over {nState === 'over' && hState === 'over' ? 'item and hours limits' : nState === 'over' ? 'item limit' : 'hours limit'}</span> : null}
       </div>
       {tasks.map((t) => (<Card key={t.id} t={t} onOpen={onOpen} />))}
       {adding ? (

@@ -270,6 +270,7 @@ button.pill.st-Done{background:var(--good-bg);color:var(--good)}
 .k-wip.bad{color:#fff;background:var(--bad);border-color:var(--bad);font-weight:600}
 .k-sum{margin:-6px 2px 2px;font-size:12px}
 .k-over{color:var(--bad);font-weight:600}
+.k-wip .k-hit{font-weight:700;text-decoration:underline;text-underline-offset:2px}
 .kcol.wip-over{border-color:var(--bad);box-shadow:inset 0 0 0 1px var(--bad)}
 
 /* task drawer */
@@ -415,6 +416,16 @@ textarea.c.d-name:hover{border-color:var(--line)}
 .c.stm-name{flex:1 1 160px;min-width:140px}
 .stm-chk,.stm-pct{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--muted);white-space:nowrap}
 .stm-n{min-width:62px}
+/* one line per status: color, name, finished, counts as, max items, max hours, tasks, actions */
+.stm-row{display:grid;grid-template-columns:30px minmax(110px,1fr) 64px 78px 72px 72px 48px 84px;flex-wrap:nowrap;gap:8px}
+.stm-row .stm-c{display:inline-flex;align-items:center;justify-content:center;gap:4px;font-size:13px;color:var(--muted);white-space:nowrap}
+.stm-row .stm-ml{display:none}
+.stm-row .stm-n{min-width:0;text-align:center}
+.stm-row .stm-act{margin-left:0}
+.stm-row .stm-none{font-size:12px}
+.stm-nm{min-width:0}.stm-nm .c.stm-name{width:100%;min-width:0}
+.stm-head{border:0;background:none;padding:0 10px;font-size:11.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.03em;text-align:center}
+.stm-head span:nth-child(2){text-align:left}
 .stm-act{display:inline-flex;gap:2px;margin-left:auto;align-items:center}
 .stm-act .x.armed{color:var(--bad);font-weight:700}
 .x:disabled{opacity:.35;cursor:default}
@@ -643,3 +654,17 @@ label.fld{max-width:100%;min-width:0}
 .menu.sheet .mi{min-height:46px;padding:10px 14px;font-size:16px;white-space:normal}
 .menu.sheet .own-r .c{width:min(55%,200px)}
 @media (max-width:640px){.menu.sheet .tag-add .c{font-size:16px}}
+/* statuses on a phone: two lines per status. Line 1: color, name, finished, actions. Line 2: counts as, max items, max hours, tasks (labels shown above) */
+@media (max-width:640px){
+  .stm-row{grid-template-columns:repeat(12,minmax(0,1fr));grid-template-areas:"ic nm nm nm nm fin fin fin act act act act" "ca ca ca mi mi mi mh mh mh n n n";row-gap:8px;align-items:center}
+  .stm-row.stm-head{display:none}
+  .stm-ic{grid-area:ic}.stm-nm{grid-area:nm}.stm-fin{grid-area:fin}.stm-row .stm-act{grid-area:act;justify-self:end;gap:0}
+  .stm-ca{grid-area:ca}.stm-mi{grid-area:mi}.stm-mh{grid-area:mh}.stm-row .stm-n{grid-area:n;text-align:right;align-self:end;padding-bottom:4px}
+  .stm-row .stm-ml{display:inline;font-size:12px}
+  .stm-row .stm-fin{justify-content:flex-start;font-size:12px}
+  .stm-row .stm-act .x{padding:4px 6px;min-width:0;width:auto}
+  .stm-row .stm-ca,.stm-row .stm-mi,.stm-row .stm-mh{display:grid;grid-template-columns:auto auto;justify-content:start;align-items:center;gap:2px 2px}
+  .stm-row .stm-ca .stm-ml,.stm-row .stm-mi .stm-ml,.stm-row .stm-mh .stm-ml{grid-column:1/-1}
+  .stm-row .stm-c .w-sm{width:48px!important;min-width:0!important;text-align:left}
+  .stm-nm .c.stm-name{width:100%;min-width:0}
+}

@@ -10,7 +10,7 @@ import { blankCr, currentBaseline, sprintCrs } from '../lib/change';
 import { calendarOf, offDayInfo, workDaysAfter } from '../lib/offdays';
 import { deleteDepNote, depsOfDeleted, dropDepRaid, hasBaseline, statusGate } from '../lib/deps';
 import { newLoadIssues } from '../lib/loadGuard';
-import { wipHard, wipHits, wipText } from '../lib/wip';
+import { wipHard, wipHits, wipHitsAdd, wipHitsEffort, wipText } from '../lib/wip';
 import { baselinedDates, clampDates, datePatchViolations, dateCrOf, gapWindow, hoursCrOf, hoursLocked, inWin, nextFreeDay, outsideBaseline, rollover, sane, sprintClash, sprintCovers, tasksOutside, windowOf } from '../lib/sprintGuard';
 
 const plural = (n, a, b) => (n === 1 ? a : b);
@@ -180,6 +180,17 @@ export function useTasks() {
     const say = (o) => uRef.current && uRef.current.toast && uRef.current.toast(o);
     const clear = () => uRef.current && uRef.current.dismiss && uRef.current.dismiss('guard');
     const withDecision = (o) => say({ id: 'guard', tone: 'warn', ...o });
+    // A higher estimate can break a status's hours limit (WIP). Soft: ask, then go on with `go`. Strict: refuse. Returns true when held.
+    const guardWipEffort = (ids, patch, go) => {
+      if (!patch || !('effort' in patch)) return false;
+      const S0 = sRef.current;
+      const over = wipHitsEffort(S0, ids, patch.effort);
+      if (!over.length) return false;
+      const wtxt = wipText(over, new Set(over.map((h) => h.c.id)).size > 1);
+      if (wipHard(S0)) say({ id: 'guard', tone: 'warn', ttl: 8000, text: wtxt + ' The limit is strict in this project, so the estimate was not changed.' });
+      else withDecision({ text: wtxt + ' Change the estimate anyway?', actions: [{ label: 'Change anyway', primary: true, onClick: () => { clear(); go(); } }] });
+      return true;
+    };
     // A work item's start date can never be after its due date. `ids` are the items about to change, `patch` holds start and/or due
     // (own: the dates are a parent's own dates, checked against its other own date). Returns true when the edit was refused (nothing changes).
     const refuseInverted = (ids, patch, own = false) => {
@@ -593,7 +604,7 @@ export function useTasks() {
         if (cid !== 'backlog' && !fields.parent) {
           const S0 = sRef.current;
           const st = fields.status || firstOpenStatus(S0);
-          const over = wipHits(S0, [], st, { [cid]: 1 });
+          const over = wipHitsAdd(S0, cid, st, fields.effort);
           if (over.length) {
             const wtxt = wipText(over, false);
             if (wipHard(S0)) {
@@ -652,10 +663,14 @@ export function useTasks() {
             if ('status' in patch && f.c.tasks.some((k) => k.parent === f.t.id)) pinStatus(f.c.tasks, f.t); // a status chosen by hand on a parent holds until one of its child items changes status
           }
         };
-        if ('effort' in patch && guardHours(run, { cause: [id], lockDown: true })) return;
-        if (('start' in patch || 'due' in patch || 'assignees' in patch || 'effort' in patch) && guardLoad(run, () => warnOffDays([id], patch))) return;
-        update(run);
-        warnOffDays([id], patch);
+        const go = () => {
+          if ('effort' in patch && guardHours(run, { cause: [id], lockDown: true })) return;
+          if (('start' in patch || 'due' in patch || 'assignees' in patch || 'effort' in patch) && guardLoad(run, () => warnOffDays([id], patch))) return;
+          update(run);
+          warnOffDays([id], patch);
+        };
+        if (guardWipEffort([id], patch, go)) return;
+        go();
       },
       // A parent's own estimate and dates, kept apart from what rolls up from its child items (ClickUp style: the parent shows
       // the child items plus its own). `o` holds effort / start / due; they are stored as ownEffort / ownStart / ownDue.
@@ -728,7 +743,7 @@ export function useTasks() {
         const apply = (set) => {
           const S1 = sRef.current;
           const over = wipHits(S1, set, statusId);
-          const wtxt = over.length ? wipText(over, over.length > 1) : '';
+          const wtxt = over.length ? wipText(over, new Set(over.map((h) => h.c.id)).size > 1) : '';
           if (over.length && wipHard(S1)) {
             say({ id: 'guard', tone: 'warn', ttl: 8000, text: wtxt + ' The limit is strict in this project, so nothing was changed. Finish or move an item first, or ask an Admin or PM to raise the limit.' });
             return;
@@ -845,10 +860,14 @@ export function useTasks() {
             }
           });
         };
-        if ('effort' in patch && guardHours(run, { cause: ids, lockDown: true })) return;
-        if (('start' in patch || 'due' in patch || 'assignees' in patch || 'effort' in patch) && guardLoad(run, () => warnOffDays(ids, patch))) return;
-        update(run);
-        warnOffDays(ids, patch);
+        const go = () => {
+          if ('effort' in patch && guardHours(run, { cause: ids, lockDown: true })) return;
+          if (('start' in patch || 'due' in patch || 'assignees' in patch || 'effort' in patch) && guardLoad(run, () => warnOffDays(ids, patch))) return;
+          update(run);
+          warnOffDays(ids, patch);
+        };
+        if (guardWipEffort(ids, patch, go)) return;
+        go();
       },
       // add (on = true) or remove one stakeholder on every listed work item
       assignMany(ids, personId, on) {
