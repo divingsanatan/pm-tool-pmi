@@ -5,6 +5,8 @@ import { AvatarStack, Flag, StatusIcon, TypeBadge } from '../components/Bits';
 import { TagChip } from '../components/Pickers';
 import { findTask, isDoneStatus, nameOf, statusesOf, typeOf } from '../lib/tasks';
 import { fdate, today } from '../lib/dates';
+import { hrsf, nz } from '../lib/format';
+import { wipHard, wipOf } from '../lib/wip';
 
 function Card({ t, onOpen }) {
   const { S } = useStore();
@@ -37,14 +39,21 @@ function Card({ t, onOpen }) {
   );
 }
 
-function Column({ s, tasks, onOpen, onAdd }) {
+function Column({ s, tasks, all, onOpen, onAdd }) {
   const tk = useTasks();
+  const { S } = useStore();
+  const limit = wipOf(S, s.id);
+  const n = all.length;
+  const hrs = all.reduce((a, t) => a + nz(t.effort), 0);
+  const overLimit = limit && n > limit;
+  const atLimit = limit && n === limit;
+  const filtered = tasks.length !== n;
   const [over, setOver] = useState(false);
   const [adding, setAdding] = useState(false);
   const [v, setV] = useState('');
   return (
     <div
-      className={'kcol' + (over ? ' over' : '')}
+      className={'kcol' + (over ? ' over' : '') + (overLimit ? ' wip-over' : '')}
       onDragOver={(e) => {
         e.preventDefault();
         setOver(true);
@@ -57,7 +66,19 @@ function Column({ s, tasks, onOpen, onAdd }) {
         if (id) tk.setStatus(id, s.id);
       }}
     >
-      <div className="k-hd"><StatusIcon status={s} size={16} /><b>{s.label}</b><span className="msg">{tasks.length}</span></div>
+      <div className="k-hd">
+        <StatusIcon status={s} size={16} /><b>{s.label}</b>
+        {limit ? (
+          <span
+            className={'k-wip mono' + (overLimit ? ' bad' : atLimit ? ' full' : '')}
+            title={'WIP limit: at most ' + limit + ' work item' + (limit === 1 ? '' : 's') + ' in ' + s.label + (wipHard(S) ? ' (strict: moves over the limit are refused)' : ' (going over asks first)')}
+          >{n} / {limit}</span>
+        ) : null}
+      </div>
+      <div className="k-sum msg" title={(s.done ? 'Estimated hours of the work finished in this column' : 'Estimated hours of the work still in this column') + '. Only the lowest-level items count, so a parent and its child items are never added twice.'}>
+        {filtered ? tasks.length + ' of ' + n : n} item{n === 1 ? '' : 's'} · {hrsf(hrs)} h{s.done ? ' done' : ''}
+        {overLimit ? <span className="k-over"> · {n - limit} over limit</span> : null}
+      </div>
       {tasks.map((t) => (<Card key={t.id} t={t} onOpen={onOpen} />))}
       {adding ? (
         <input
@@ -90,14 +111,14 @@ function Column({ s, tasks, onOpen, onAdd }) {
   );
 }
 
-export default function Board({ tasks, onOpen, onAdd }) {
+export default function Board({ tasks, all, onOpen, onAdd }) {
   const { S } = useStore();
   const sts = statusesOf(S);
   return (
     <div className="scroll">
       <div className="kanban" style={{ '--cols': sts.length }}>
         {sts.map((s) => (
-          <Column key={s.id} s={s} tasks={tasks.filter((t) => t.status === s.id)} onOpen={onOpen} onAdd={onAdd} />
+          <Column key={s.id} s={s} tasks={tasks.filter((t) => t.status === s.id)} all={(all || tasks).filter((t) => t.status === s.id)} onOpen={onOpen} onAdd={onAdd} />
         ))}
       </div>
     </div>
