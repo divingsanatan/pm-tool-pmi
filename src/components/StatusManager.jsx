@@ -48,31 +48,45 @@ export default function StatusManager() {
         For the others, <b>Counts as</b> says how complete a task is while it sits in that status. The Dashboard and Timeline use it.
       </p>
       <div className="stm">
+        <div className="stm-row stm-head" aria-hidden="true">
+          <span /><span>Status</span><span>Finished</span><span>Counts as</span>
+          <span title="Work-in-progress limit: most work items on one sprint board">Max items</span>
+          <span title="Work-in-progress limit: most estimated hours on one sprint board">Max hours</span>
+          <span>Tasks</span><span />
+        </div>
         {sts.map((st, i) => {
           const n = counts[st.id] || 0;
           const lastOfKind = st.done ? nDone <= 1 : nOpen <= 1;
+          const noLimit = mayLimit ? '' : 'Only an Admin or Project Manager can change the limits';
           return (
             <div key={st.id} className="stm-row">
-              <Menu
+              <span className="stm-ic"><Menu
                 className="x st-btn"
                 label={<StatusIcon status={st} size={22} />}
                 title="Color"
                 items={STATUS_COLORS.map(([c, nm]) => ({ label: (<span className="sm-item"><i className="dot" style={{ background: c }} />{nm}</span>), active: st.color === c, onClick: () => patch(i, { color: c }) }))}
-              />
-              <Cell value={st.label} cls="stm-name" label="Status name" onCommit={(v) => v.trim() && patch(i, { label: v.trim() })} />
-              <label className="stm-chk" title={lastOfKind && st.done ? 'You need at least one finished status' : 'Counts as finished work'}>
+              /></span>
+              <span className="stm-nm"><Cell value={st.label} cls="stm-name" label="Status name" onCommit={(v) => v.trim() && patch(i, { label: v.trim() })} /></span>
+              <label className="stm-c stm-fin" title={lastOfKind && st.done ? 'You need at least one finished status' : 'Counts as finished work'}>
                 <input type="checkbox" checked={st.done} disabled={st.done ? nDone <= 1 : nOpen <= 1} onChange={(e) => patch(i, { done: e.target.checked, pct: e.target.checked ? 1 : 0.5 })} aria-label={st.label + ' is a finished status'} />
-                Finished
+                <span className="stm-ml">Finished</span>
               </label>
-              <label className="stm-pct">Counts as
+              <label className="stm-c stm-ca"><span className="stm-ml">Counts as</span>
                 <Cell value={st.done ? 1 : st.pct} type="pct" cls="n w-sm" disabled={st.done} label={st.label + ' percent complete'} onCommit={(v) => patch(i, { pct: v == null ? 0 : Math.max(0, Math.min(0.99, v)) })} />%
               </label>
-              {!st.done && (
-                <label className="stm-pct" title={mayLimit ? 'The most work items this status may hold on one sprint board. Leave empty for no limit.' : 'Only an Admin or Project Manager can change the limit'}>Max items
-                  <Cell value={st.wip > 0 ? st.wip : null} type="num" min={0} cls="n w-sm" placeholder="–" disabled={!mayLimit} label={st.label + ' work-in-progress limit'} onCommit={(v) => patch(i, { wip: v > 0 ? Math.floor(v) : null })} />
-                </label>
+              {st.done ? (
+                <><span className="stm-c stm-mi msg stm-none" title="Finished statuses have no limit">no limit</span><span className="stm-c stm-mh" /></>
+              ) : (
+                <>
+                  <label className="stm-c stm-mi" title={noLimit || 'The most work items this status may hold on one sprint board. Empty = no limit.'}><span className="stm-ml">Max items</span>
+                    <Cell value={st.wip > 0 ? st.wip : null} type="num" min={0} cls="n w-sm" placeholder="–" disabled={!mayLimit} label={st.label + ' limit in work items'} onCommit={(v) => patch(i, { wip: v > 0 ? Math.floor(v) : null })} />
+                  </label>
+                  <label className="stm-c stm-mh" title={noLimit || 'The most estimated hours this status may hold on one sprint board. Empty = no limit.'}><span className="stm-ml">Max hours</span>
+                    <Cell value={st.wipHours > 0 ? st.wipHours : null} type="num" min={0} cls="n w-sm" placeholder="–" disabled={!mayLimit} label={st.label + ' limit in hours'} onCommit={(v) => patch(i, { wipHours: v > 0 ? v : null })} />
+                  </label>
+                </>
               )}
-              <span className="msg stm-n" title="Tasks in this status">{n} task{n === 1 ? '' : 's'}</span>
+              <span className="msg stm-n" title="Tasks in this status">{n}<span className="stm-ml"> task{n === 1 ? '' : 's'}</span></span>
               <span className="stm-act">
                 <button className="x" onClick={() => move(i, -1)} disabled={i === 0} aria-label="Move up">↑</button>
                 <button className="x" onClick={() => move(i, 1)} disabled={i === sts.length - 1} aria-label="Move down">↓</button>
@@ -93,8 +107,8 @@ export default function StatusManager() {
       </div>
       <div className="stm-wip">
         <p className="hint" style={{ margin: '14px 0 6px' }}>
-          <b>Max items</b> is a work-in-progress limit: the most work items a status may hold on one sprint board (only the lowest-level items count, like on the Board).
-          Finished statuses have no limit. Going over the limit asks first; the column turns red.
+          <b>Max items</b> and <b>Max hours</b> are work-in-progress limits for one sprint board (only the lowest-level items count, like on the Board).
+          Set one or both: whichever is reached first triggers the warning, and it says which. Finished statuses have no limit. Going over asks first; the column turns red.
         </p>
         <label className="stm-chk" title={mayLimit ? '' : 'Only an Admin or Project Manager can change this'}>
           <input type="checkbox" checked={hard} disabled={!mayLimit} onChange={(e) => update((p) => void (p.meta.wipHard = e.target.checked))} />
