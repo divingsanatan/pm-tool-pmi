@@ -147,3 +147,116 @@ export function riskGrid({ cells, w = 360, label = 'Risk matrix' }) {
   o += `<text x="12" y="${T + (5 * cs) / 2}" font-size="10" fill="${PAL.muted}" text-anchor="middle" transform="rotate(-90 12 ${T + (5 * cs) / 2})">Impact</text>`;
   return o + '</svg>';
 }
+
+/* ---------- dashboard charts (page one and the section pages of the report) ---------- */
+const TONE = { good: PAL.good, warn: PAL.warn, bad: PAL.bad, neutral: PAL.muted };
+
+/* A half-circle gauge for an index such as SPI or CPI: the arc runs from 0 to 1.5, the tick marks 1.00 (on plan). */
+export function gauge({ value, cls = 'neutral', sub = 'target 1.00', label = 'Gauge', bare = false }) {
+  const w = 120, h = 74, cx = 60, cy = 56, r = 44;
+  const pt = (a, rr = r) => [r1(cx + rr * Math.cos(a)), r1(cy - rr * Math.sin(a))];
+  const frac = value == null || !isFinite(value) ? 0 : Math.max(0, Math.min(1.5, value)) / 1.5;
+  const [x0, y0] = pt(Math.PI), [xe, ye] = pt(0), [x1, y1] = pt(Math.PI - frac * Math.PI);
+  const ta = Math.PI - Math.PI / 1.5, [t1x, t1y] = pt(ta, r - 9), [t2x, t2y] = pt(ta, r + 7);
+  let o = open(w, h, label);
+  o += `<path d="M${x0} ${y0} A${r} ${r} 0 0 1 ${xe} ${ye}" stroke="${PAL.grid}" stroke-width="10" fill="none"/>`;
+  if (frac > 0) o += `<path d="M${x0} ${y0} A${r} ${r} 0 0 1 ${x1} ${y1}" stroke="${TONE[cls] || PAL.muted}" stroke-width="10" fill="none"/>`;
+  o += `<line x1="${t1x}" y1="${t1y}" x2="${t2x}" y2="${t2y}" stroke="${PAL.ink}" stroke-width="1.6"/>`;
+  if (!bare) o += txt(cx, 52, value == null || !isFinite(value) ? '-' : value.toFixed(2), { anchor: 'middle', size: 19, fill: PAL.ink, weight: 'bold' }) + txt(cx, 69, sub, { anchor: 'middle', size: 8.5 });
+  return o + '</svg>';
+}
+
+/* A ring split by share. rows: [{ label, n, color }]; the centre shows `center` over `sub`. */
+export function donut({ rows, center = '', sub = '', label = 'Donut', bare = false }) {
+  const w = 120, h = 120, cx = 60, cy = 60, r = 46, ri = 30;
+  const total = rows.reduce((a, x) => a + (x.n || 0), 0);
+  let o = open(w, h, label);
+  if (!total) return o + `<circle cx="${cx}" cy="${cy}" r="${(r + ri) / 2}" stroke="${PAL.grid}" stroke-width="${r - ri}" fill="none"/>` + txt(cx, cy + 4, 'No items', { anchor: 'middle' }) + '</svg>';
+  let a = -Math.PI / 2;
+  const p = (ang, rr) => r1(cx + rr * Math.cos(ang)) + ' ' + r1(cy + rr * Math.sin(ang));
+  rows.forEach((s) => {
+    if (!(s.n > 0)) return;
+    if (s.n === total) { o += `<circle cx="${cx}" cy="${cy}" r="${(r + ri) / 2}" stroke="${s.color}" stroke-width="${r - ri}" fill="none"/>`; return; }
+    const b = a + (s.n / total) * 2 * Math.PI, la = b - a > Math.PI ? 1 : 0;
+    o += `<path d="M${p(a, r)} A${r} ${r} 0 ${la} 1 ${p(b, r)} L${p(b, ri)} A${ri} ${ri} 0 ${la} 0 ${p(a, ri)} Z" fill="${s.color}" stroke="#fff" stroke-width="1.2"/>`;
+    a = b;
+  });
+  if (!bare) o += txt(cx, cy + 3, center, { anchor: 'middle', size: 18, fill: PAL.ink, weight: 'bold' }) + txt(cx, cy + 16, sub, { anchor: 'middle', size: 8.5 });
+  return o + '</svg>';
+}
+
+/* Burn-up in hours with the forecast finish. plan/done: [[ms, hours]]; scope: total hours; now: ms;
+   planEnd, fcEnd, fcHi (ms or null): the planned end, the forecast end, and the far edge of the forecast range. */
+export function burnUp({ plan, done, scope, now, planEnd, fcEnd = null, fcHi = null, fcLabel = 'Forecast', label = 'Burn-up' }) {
+  const w = 400, h = 150, L = 36, R = 12, T = 16, B = 22, pw = w - L - R, ph = h - T - B;
+  const all = plan.map((x) => x[0]).concat(done.map((x) => x[0]), [now, planEnd], fcEnd ? [fcEnd] : [], fcHi ? [fcHi] : []).filter((x) => x != null);
+  const t0 = Math.min(...all), t1 = Math.max(...all) + 3 * DAY_MS;
+  if (!(t1 > t0) || !(scope > 0)) return open(w, 60, label) + txt(w / 2, 34, 'Not enough planned hours to draw this chart.', { anchor: 'middle' }) + '</svg>';
+  const step = scope > 2000 ? 500 : scope > 400 ? 100 : scope > 80 ? 20 : 5, top = Math.ceil((scope * 1.1) / step) * step;
+  const X = (t) => L + (pw * (t - t0)) / (t1 - t0), Y = (v) => T + ph - (ph * v) / top;
+  const path = (pts) => pts.map(([t, v], i) => (i ? 'L' : 'M') + r1(X(t)) + ' ' + r1(Y(v))).join(' ');
+  let o = open(w, h, label);
+  for (let k = 0; k <= 4; k++) { const v = (top * k) / 4; o += `<line x1="${L}" y1="${r1(Y(v))}" x2="${w - R}" y2="${r1(Y(v))}" stroke="${k ? PAL.grid : PAL.line}"/>` + txt(L - 5, Y(v) + 3, axisNum(v) + 'h', { anchor: 'end', size: 8 }); }
+  for (let k = 0; k <= 4; k++) { const t = t0 + ((t1 - t0) * k) / 4; o += txt(X(t), h - 8, dShort(t), { anchor: k === 0 ? 'start' : k === 4 ? 'end' : 'middle', size: 8 }); }
+  o += `<line x1="${L}" y1="${r1(Y(scope))}" x2="${w - R}" y2="${r1(Y(scope))}" stroke="${PAL.pv}" stroke-dasharray="4 3"/>` + txt(L + 4, Y(scope) - 4, 'Scope ' + axisNum(scope) + ' h', { size: 8 });
+  o += `<path d="${path(plan)}" stroke="${PAL.pv}" stroke-width="2" fill="none"/>`;
+  if (done.length) o += `<path d="${path(done)}" stroke="${PAL.ev}" stroke-width="2.4" fill="none"/>`;
+  const last = done.length ? done[done.length - 1] : [now, 0];
+  if (fcEnd && last[1] < scope) {
+    if (fcHi && fcHi > fcEnd) o += `<path d="M${r1(X(last[0]))} ${r1(Y(last[1]))} L${r1(X(fcEnd))} ${r1(Y(scope))} L${r1(X(fcHi))} ${r1(Y(scope))} Z" fill="${PAL.bad}" fill-opacity="0.10"/>`;
+    o += `<path d="M${r1(X(last[0]))} ${r1(Y(last[1]))} L${r1(X(fcEnd))} ${r1(Y(scope))}" stroke="${PAL.bad}" stroke-width="1.6" stroke-dasharray="4 3" fill="none"/>`;
+  }
+  o += `<line x1="${r1(X(now))}" y1="${T}" x2="${r1(X(now))}" y2="${T + ph}" stroke="${PAL.ink}" stroke-dasharray="2 2"/>` + txt(X(now) + 3, T + 7, 'Today', { size: 8, fill: PAL.ink });
+  if (planEnd) o += `<circle cx="${r1(X(planEnd))}" cy="${r1(Y(scope))}" r="3.5" fill="${PAL.pv}"/>` + txt(X(planEnd), Y(scope) - 6, 'Plan ' + dShort(planEnd), { anchor: 'middle', size: 8 });
+  if (fcEnd && last[1] < scope) o += `<circle cx="${r1(X(fcEnd))}" cy="${r1(Y(scope))}" r="3.5" fill="${PAL.bad}"/>` + txt(X(fcEnd), Y(scope) + 16, fcLabel + ' ' + dShort(fcEnd), { anchor: fcEnd > t0 + (t1 - t0) * 0.85 ? 'end' : 'middle', size: 8, fill: PAL.bad, weight: 'bold' });
+  return o + '</svg>';
+}
+const DAY_MS = 86400000;
+
+/* Hours per person: done (pale), open (blue) and overdue (red). rows: [{ name, doneH, openH, lateH }] */
+export function workload({ rows, label = 'Workload' }) {
+  const w = 340, rowH = 22, L = 84, R = 58;
+  if (!rows.length) return open(w, 40, label) + txt(8, 24, 'No work items in this scope.') + '</svg>';
+  const max = Math.max(1, ...rows.map((p) => p.doneH + p.openH));
+  const X = (v) => ((w - L - R) * v) / max;
+  let o = open(w, 8 + rows.length * rowH, label);
+  rows.forEach((p, i) => {
+    const y = 6 + i * rowH, late = Math.min(p.openH, p.lateH || 0);
+    o += txt(L - 6, y + 12, short(p.name, 16), { anchor: 'end', size: 9, fill: PAL.ink });
+    if (p.doneH > 0) o += `<rect x="${L}" y="${y + 3}" width="${r1(X(p.doneH))}" height="13" fill="${PAL.good}" fill-opacity="0.35"/>`;
+    if (p.openH - late > 0) o += `<rect x="${r1(L + X(p.doneH))}" y="${y + 3}" width="${r1(X(p.openH - late))}" height="13" fill="${PAL.ev}"/>`;
+    if (late > 0) o += `<rect x="${r1(L + X(p.doneH + p.openH - late))}" y="${y + 3}" width="${r1(X(late))}" height="13" fill="${PAL.bad}"/>`;
+    o += txt(L + X(p.doneH + p.openH) + 4, y + 13, r1(p.openH) + ' h open', { size: 8.5 });
+  });
+  return o + '</svg>';
+}
+
+/* One row per sprint: a pale bar for the share planned by today and a thin bar for the share earned. rows: [{ label, planned, earned, cls, text }] */
+export function bullets({ rows, label = 'Sprint progress' }) {
+  const w = 340, rowH = 17, L = 120, R = 34, bw = w - L - R;
+  if (!rows.length) return open(w, 40, label) + txt(8, 24, 'No sprints in this scope.') + '</svg>';
+  let o = open(w, 8 + rows.length * rowH, label);
+  rows.forEach((s, i) => {
+    const y = 4 + i * rowH, col = TONE[s.cls] || PAL.ev;
+    o += txt(L - 6, y + 10, short(s.label, 24), { anchor: 'end', size: 8.5, fill: PAL.ink });
+    o += `<rect x="${L}" y="${y + 2}" width="${bw}" height="10" fill="${PAL.grid}"/>`;
+    if (s.planned > 0) o += `<rect x="${L}" y="${y + 2}" width="${r1(bw * Math.min(1, s.planned))}" height="10" fill="${PAL.pv}" fill-opacity="0.45"/>`;
+    if (s.earned > 0) o += `<rect x="${L}" y="${y + 4.5}" width="${r1(bw * Math.min(1, s.earned))}" height="5" fill="${col}"/>`;
+    o += txt(w - R + 4, y + 10, s.text, { size: 8, fill: s.cls === 'bad' ? PAL.bad : PAL.muted, weight: s.cls === 'bad' ? 'bold' : null });
+  });
+  return o + '</svg>';
+}
+
+/* The contingency reserve against what it may have to cover: the forecast overrun plus the expected cost of open risks. */
+export function reserveMeter({ reserve, overrun, risk, fmt = axisNum, label = 'Reserve' }) {
+  const w = 300, need = Math.max(0, overrun) + Math.max(0, risk), max = Math.max(1, reserve, need) * 1.05;
+  const X = (v) => ((w - 70) * v) / max;
+  let o = open(w, 80, label);
+  o += txt(0, 10, 'Contingency reserve', { size: 8.5 }) + `<rect x="0" y="14" width="${r1(Math.max(1, X(reserve)))}" height="12" fill="${PAL.good}" fill-opacity="0.7"/>` + txt(X(reserve) + 4, 24, fmt(reserve), { size: 8.5, fill: PAL.ink, weight: 'bold' });
+  o += txt(0, 44, 'Forecast overrun ' + fmt(Math.max(0, overrun)) + ' + expected risk cost ' + fmt(Math.max(0, risk)), { size: 8.5 });
+  if (overrun > 0) o += `<rect x="0" y="48" width="${r1(X(overrun))}" height="12" fill="${PAL.bad}"/>`;
+  if (risk > 0) o += `<rect x="${r1(X(Math.max(0, overrun)))}" y="48" width="${r1(X(risk))}" height="12" fill="${PAL.warn}"/>`;
+  o += txt(X(need) + 4, 58, fmt(need), { size: 8.5, fill: need > reserve ? PAL.bad : PAL.ink, weight: 'bold' });
+  o += `<line x1="${r1(X(reserve))}" y1="12" x2="${r1(X(reserve))}" y2="64" stroke="${PAL.ink}" stroke-dasharray="2 2"/>`;
+  return o + '</svg>';
+}

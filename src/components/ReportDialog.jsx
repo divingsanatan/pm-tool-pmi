@@ -20,11 +20,12 @@ function save(blob, name) {
 }
 
 /* The "Report" button. Without sprintId it reports on the project; with one it reports on that sprint.
-   The report holds budget figures, so only Admin and Project Manager see the button. */
+   Admin and Project Manager get the full status report. Team members and Viewers get the delivery report:
+   the same dashboard with every money figure and budget-based index (SPI, CPI) left out of the report model itself. */
 export function ReportButton({ sprintId, className = 'btn' }) {
   const { role } = useStore();
   const [open, setOpen] = useState(false);
-  if (!canSeeBudget(role)) return null;
+  if (!role) return null;
   return (
     <>
       <button className={className} onClick={() => setOpen(true)} title={sprintId ? 'Download a report for this sprint' : 'Download a report for this project'}>Report</button>
@@ -34,7 +35,9 @@ export function ReportButton({ sprintId, className = 'btn' }) {
 }
 
 function ReportDialog({ sprintId, onClose }) {
-  const { S } = useStore();
+  const { S, role } = useStore();
+  const noCost = !canSeeBudget(role);
+  const SECS = noCost ? SECTIONS.filter(([id]) => id !== 'cost') : SECTIONS;
   const sp = sprintId ? S.sprints.find((s) => s.id === sprintId) : null;
   const [format, setFormat] = useState('pdf');
   const [scope, setScope] = useState('project');
@@ -42,18 +45,18 @@ function ReportDialog({ sprintId, onClose }) {
   const [to, setTo] = useState(() => today());
   const [by, setByState] = useState(getBy);
   const [notes, setNotes] = useState('');
-  const [sections, setSections] = useState(() => SECTIONS.map(([id]) => id));
+  const [sections, setSections] = useState(() => SECS.map(([id]) => id));
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
 
-  const opts = { scope: sp ? 'sprint' : scope, sprintId, from, to, preparedBy: by, notes, sections };
-  const toggle = (id) => setSections((l) => (l.includes(id) ? l.filter((x) => x !== id) : SECTIONS.map(([k]) => k).filter((k) => k === id || l.includes(k))));
+  const opts = { scope: sp ? 'sprint' : scope, sprintId, from, to, preparedBy: by, notes, sections, noCost };
+  const toggle = (id) => setSections((l) => (l.includes(id) ? l.filter((x) => x !== id) : SECS.map(([k]) => k).filter((k) => k === id || l.includes(k))));
 
   // the data gaps that change the numbers, worked out live so they can be fixed before downloading
   const quality = useMemo(() => {
     try { return buildReport(S, { ...opts, sections: [] }).quality || []; } catch (e) { return []; }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [S, sprintId, scope, from, to]);
+  }, [S, sprintId, scope, from, to, noCost]);
 
   const download = async () => {
     setBusy(true); setErr('');
@@ -78,7 +81,9 @@ function ReportDialog({ sprintId, onClose }) {
   return (
     <Modal title={sp ? 'Report: ' + sp.name : 'Report: ' + (S.meta.name || 'project')} onClose={onClose}>
       <p className="hint" style={{ marginTop: 0 }}>
-        A status report for leadership: schedule and cost first, then work progress, pending tasks, and risks and issues.
+        {noCost
+          ? 'A delivery report: a dashboard page with progress, forecast finish, work status and written insights, then delivery, team workload, and risks and changes. It holds no budget or cost figures.'
+          : 'A status report for leadership: a dashboard page with the key figures, charts and written insights, then schedule and delivery, team workload, cost, and risks and changes. The full tables follow at the end.'}
       </p>
       <div className="fld">Format
         <div className="seg" role="group" aria-label="File format">
@@ -107,9 +112,9 @@ function ReportDialog({ sprintId, onClose }) {
         <textarea className="c" rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="For example: the delay comes from the late design sign-off; we ask leadership to approve CR-03." />
       </label>
       <details style={{ marginTop: 10 }}>
-        <summary className="msg" style={{ cursor: 'pointer' }}>Choose sections ({sections.length} of {SECTIONS.length})</summary>
+        <summary className="msg" style={{ cursor: 'pointer' }}>Choose sections ({sections.length} of {SECS.length})</summary>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px 16px', marginTop: 8 }}>
-          {SECTIONS.map(([id, l]) => (
+          {SECS.map(([id, l]) => (
             <label key={id} style={{ display: 'inline-flex', gap: 6, alignItems: 'center', fontSize: 13 }}><input type="checkbox" checked={sections.includes(id)} onChange={() => toggle(id)} /> {l}</label>
           ))}
         </div>
