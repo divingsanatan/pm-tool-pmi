@@ -5,7 +5,6 @@ import '../landing.css';
 
 const page = { minHeight: '100vh', display: 'grid', placeItems: 'center', padding: 20 };
 const card = { width: '100%', maxWidth: 380, display: 'flex', flexDirection: 'column', gap: 12 };
-const input = { font: 'inherit', padding: '10px 12px', border: '1px solid var(--line)', borderRadius: 6, background: 'var(--surface)', color: 'var(--ink)', fontSize: 16 };
 
 export function Splash({ children }) {
   return (
@@ -24,20 +23,9 @@ const FEATURES = [
   ['Reports and roles', 'Export weekly status reports as PDF, and give people admin, project manager, member or viewer access.'],
 ];
 
-export function Login({ onSignIn, onGoogle }) {
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
+export function Login({ onGoogle }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
-
-  const submit = async (e) => {
-    e.preventDefault();
-    setBusy(true);
-    setErr('');
-    const error = await onSignIn(email.trim(), password);
-    if (error) setErr(error);
-    setBusy(false);
-  };
 
   const google = async () => {
     setBusy(true);
@@ -68,23 +56,15 @@ export function Login({ onSignIn, onGoogle }) {
             the <a href="/privacy">Privacy Policy</a>.
           </p>
         </section>
-        <form className="panel landing-card" onSubmit={submit}>
+        <div className="panel landing-card">
           <h2>Sign in</h2>
-          <div className="sub">Sign in to open your workspace.</div>
-          {onGoogle && (
-            <>
-              <button className="btn primary" type="button" disabled={busy} onClick={google}>Continue with Google</button>
-              <div className="msg" style={{ textAlign: 'center' }}>or use email and password</div>
-            </>
-          )}
-          <input style={input} type="email" autoComplete="username" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} required aria-label="Email" />
-          <input style={input} type="password" autoComplete="current-password" placeholder="Password" value={password} onChange={(e) => setPassword(e.target.value)} required aria-label="Password" />
-          <button className="btn primary" type="submit" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
+          <div className="sub">Sign in with the Google account your invitation was sent to.</div>
+          <button className="btn primary" type="button" disabled={busy} onClick={google}>{busy ? 'Opening Google…' : 'Continue with Google'}</button>
           {err && <div className="msg" style={{ color: 'var(--bad)' }}>{err}</div>}
           <div className="msg" style={{ textAlign: 'center' }}>
             By signing in you agree to the <a href="/terms">Terms of Service</a> and <a href="/privacy">Privacy Policy</a>.
           </div>
-        </form>
+        </div>
       </main>
       <footer className="landing-foot">
         <span>© {new Date().getFullYear()} {PUBLIC_NAME}</span>
