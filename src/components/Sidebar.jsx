@@ -74,6 +74,16 @@ export default function Sidebar({ onNavigate }) {
       else p.sprints.find((s) => s.id === sid).name = name;
     });
   };
+  // Move a project one place up (-1) or down (+1) in the list. The order is shared: it is saved as each project's position in
+  // Supabase, and only an Admin's order is saved (lib/cloud.js), so only Admins get these menu items.
+  const moveProject = (pid, step) =>
+    updateW((w) => {
+      const i = w.projects.findIndex((x) => x.id === pid);
+      const j = i + step;
+      if (i < 0 || j < 0 || j >= w.projects.length) return;
+      const [p] = w.projects.splice(i, 1);
+      w.projects.splice(j, 0, p);
+    });
   const delProject = (p) =>
     ui.ask({
       title: 'Delete project?',
@@ -117,7 +127,7 @@ export default function Sidebar({ onNavigate }) {
 
       <div className="sb-scroll">
         <div className="sb-sec">Projects</div>
-        {W.projects.map((p) => {
+        {W.projects.map((p, pi) => {
           const isCur = p.id === nav.projectId;
           const open = !closed[p.id];
           const key = 'p:' + p.id;
@@ -142,6 +152,11 @@ export default function Sidebar({ onNavigate }) {
                     items={[
                       { label: 'Rename', onClick: () => setEditing(key) },
                       { label: 'Add sprint', onClick: () => addSprint(p.id) },
+                      ...(isAdmin && W.projects.length > 1 ? [
+                        { sep: true },
+                        { label: 'Move up', disabled: pi === 0, onClick: () => moveProject(p.id, -1) },
+                        { label: 'Move down', disabled: pi === W.projects.length - 1, onClick: () => moveProject(p.id, 1) },
+                      ] : []),
                       ...(isAdmin ? [{ sep: true }, { label: W.projects.length > 1 ? 'Delete project' : 'Delete project (keep at least one)', danger: true, disabled: W.projects.length < 2, onClick: () => delProject(p) }] : []),
                     ]}
                   />
