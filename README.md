@@ -168,6 +168,8 @@ A new migration goes in this folder with the next number and must be applied to 
 src/
   main.jsx, App.jsx        entry point and layout (sidebar, header tabs, lazy-loaded tabs)
   *.css                    styles (styles.css base, mobile.css phones, one sheet per feature)
+                           spacing: stacked sections (stat cards, cards, grids) sit in <main> or a
+                           .sections wrapper, both spaced by --gap-section (18px); don't add one-off margins
   store/                   StoreContext (state, cloud sync, merge) and actions: useTasks, useCosts, useChange, useDeps, useTags, useCrLinks, useAttachments
   lib/                     logic without React: calc (earned value), budget, change, capacity, deps, wip, merge, access, cloud, report*, migrate, seed...
   components/              shared pieces: Sidebar, Header, MobileNav, CloudGate / CloudScreens (sign-in), LoginAccess, MyWork, StatusManager, ReportDialog...
