@@ -9,7 +9,7 @@ import { downloadCsv, exportCsv } from '../lib/csvImport';
 import { leafTasks } from '../lib/hier';
 import DirectoryPanel from './DirectoryPanel';
 import ImportDialog from './ImportDialog';
-import { canSeeSettings, roleOf } from '../lib/access';
+import { canEdit, canSeeSettings, roleOf } from '../lib/access';
 import '../drafts.css';
 import '../team.css';
 
@@ -44,6 +44,11 @@ export default function Sidebar({ onNavigate }) {
     downloadCsv(exportCsv(p, cid), slug(p.name) + '-' + slug(cid === 'backlog' ? 'Backlog' : c.name) + '-work-items.csv');
   };
   const mayManage = (pid) => !cloud || canSeeSettings(roleOf(access, pid)); // Admin and Project Manager
+  const mayCsv = (pid) => !cloud || canEdit(roleOf(access, pid)); // CSV download and import: Admin, Project Manager and Team member (not Viewer)
+  const csvItems = (p, cid, has) => (mayCsv(p.id) ? [
+    { label: 'Download work items (CSV)', disabled: !has, onClick: () => dl(p, cid) },
+    { label: 'Import work items (CSV)…', onClick: () => setImp({ pid: p.id, cid }) },
+  ] : []);
   const ui = useUI();
   const [closed, setClosed] = useState({});
   const [editing, setEditing] = useState(null);
@@ -163,20 +168,21 @@ export default function Sidebar({ onNavigate }) {
                             {n > 0 && <span className="badge">{n}</span>}
                           </button>
                         )}
-                        <Menu
-                          className="sb-act"
-                          label="⋯"
-                          title="Sprint actions"
-                          items={[
-                            { label: 'Download work items (CSV)', disabled: !s.tasks.length, onClick: () => dl(p, s.id) },
-                            ...(mayManage(p.id) ? [
-                              { label: 'Import work items (CSV)…', onClick: () => setImp({ pid: p.id, cid: s.id }) },
-                              { sep: true },
-                              { label: 'Rename', onClick: () => setEditing(sk) },
-                              { label: 'Delete sprint', danger: true, onClick: () => delSprint(p, s) },
-                            ] : []),
-                          ]}
-                        />
+                        {mayCsv(p.id) && (
+                          <Menu
+                            className="sb-act"
+                            label="⋯"
+                            title="Sprint actions"
+                            items={[
+                              ...csvItems(p, s.id, s.tasks.length > 0),
+                              ...(mayManage(p.id) ? [
+                                { sep: true },
+                                { label: 'Rename', onClick: () => setEditing(sk) },
+                                { label: 'Delete sprint', danger: true, onClick: () => delSprint(p, s) },
+                              ] : []),
+                            ]}
+                          />
+                        )}
                       </div>
                     );
                   })}
@@ -196,7 +202,7 @@ export default function Sidebar({ onNavigate }) {
                       <span className="sb-name">Backlog</span>
                       {p.backlog.tasks.length > 0 && <span className="badge">{p.backlog.tasks.length}</span>}
                     </button>
-                    <Menu className="sb-act" label="⋯" title="Backlog actions" items={[{ label: 'Download work items (CSV)', disabled: !p.backlog.tasks.length, onClick: () => dl(p, 'backlog') }, ...(mayManage(p.id) ? [{ label: 'Import work items (CSV)…', onClick: () => setImp({ pid: p.id, cid: 'backlog' }) }] : [])]} />
+                    {mayCsv(p.id) && <Menu className="sb-act" label="⋯" title="Backlog actions" items={csvItems(p, 'backlog', p.backlog.tasks.length > 0)} />}
                   </div>
                   {mayManage(p.id) && <button className="sb-add" onClick={() => addSprint(p.id)}>+ Add sprint</button>}
                 </div>
