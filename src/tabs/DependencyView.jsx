@@ -25,7 +25,7 @@ export default function DependencyView({ c, onOpen }) {
   const critHere = cp.list.filter((x) => x.sprint.id === c.id).length;
   const holding = new Set(mine.filter((e) => e.pc && e.pc.id === c.id && e.sc.id !== c.id && !e.ev.met).map((e) => e.pred.id)).size;
   return (
-    <>
+    <div className="sections">
       <section className="kpis">
         <Kpi l="Dependencies" v={mine.length} s={count('met') + ' satisfied · ' + count('open') + ' open'} />
         <Kpi l="Blocked work items" v={blocked} s={blocked ? <span className="pill warn">Waiting on predecessors</span> : <span className="pill good">None blocked</span>} />
@@ -74,7 +74,7 @@ export default function DependencyView({ c, onOpen }) {
           <p className="msg" style={{ margin: 0 }}>Nothing is critical yet. Add dependencies between work items that have start and due dates.</p>
         )}
       </div>
-    </>
+    </div>
   );
 }
 

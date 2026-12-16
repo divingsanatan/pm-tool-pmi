@@ -42,7 +42,10 @@ button:focus-visible,.c:focus-visible,select:focus-visible,input:focus-visible,t
 .btn.icon{padding:6px 10px}
 .x{appearance:none;border:0;background:transparent;color:var(--muted);cursor:pointer;font-size:16px;line-height:1;padding:4px 6px;border-radius:4px}
 .x:hover{color:var(--bad);background:var(--bad-bg)}
-main{padding-top:18px;display:flex;flex-direction:column;gap:18px}
+/* one vertical gap between stacked sections (stat cards, cards, grids) on every page */
+:root{--gap-section:18px}
+main{padding-top:18px;display:flex;flex-direction:column;gap:var(--gap-section)}
+.sections{display:flex;flex-direction:column;gap:var(--gap-section);min-width:0}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:16px;min-width:0}
 .card h2{margin:0 0 4px;font-size:15px;font-weight:700}
 .card .hint{color:var(--muted);font-size:12.5px;margin:0 0 12px}
@@ -484,6 +487,7 @@ label.fld{max-width:100%;min-width:0}
 /* phone: card header actions go full width, labels may wrap */
 @media (max-width:600px){
   .card .row.sp>.row,.card .row.sp>.btn{width:100%}
+  .card>.row.sp:has(>.btn:last-child,>.row:last-child){margin-bottom:12px}
   .card .row.sp>.row>.btn{flex:1 1 auto}
   .totals{gap:4px 12px}
 }
