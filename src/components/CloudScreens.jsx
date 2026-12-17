@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import Logo from './Logo.jsx';
-import { PUBLIC_NAME, CONTACT_EMAIL } from '../lib/brand.js';
+import { APP_NAME, PUBLIC_NAME, CONTACT_EMAIL } from '../lib/brand.js';
 import '../landing.css';
 
 const page = { minHeight: '100vh', display: 'grid', placeItems: 'center', padding: 20 };
@@ -23,7 +23,7 @@ const FEATURES = [
   ['Reports and roles', 'Export weekly status reports as PDF, and give people admin, project manager, member or viewer access.'],
 ];
 
-export function Login({ onGoogle }) {
+export function Login({ onGoogle, onDemo, denied }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
 
@@ -59,8 +59,23 @@ export function Login({ onGoogle }) {
         <div className="panel landing-card">
           <h2>Sign in</h2>
           <div className="sub">Sign in with the Google account your invitation was sent to.</div>
+          {denied && (
+            <div className="banner warn" role="alert" style={{ margin: 0 }}>
+              <span>
+                <b>You need an invite to use {APP_NAME}.</b> {denied} is not on any project yet, so you have been signed out. Ask the admin
+                to invite this exact email address, then sign in again. Until then you can try the demo below.
+              </span>
+            </div>
+          )}
           <button className="btn primary" type="button" disabled={busy} onClick={google}>{busy ? 'Opening Google…' : 'Continue with Google'}</button>
           {err && <div className="msg" style={{ color: 'var(--bad)' }}>{err}</div>}
+          {onDemo && (
+            <>
+              <div className="landing-or"><span>or</span></div>
+              <button className="btn" type="button" disabled={busy} onClick={onDemo}>Try the demo</button>
+              <div className="msg">The demo uses sample data that stays in this browser. Nothing is saved to the cloud.</div>
+            </>
+          )}
           <div className="msg" style={{ textAlign: 'center' }}>
             By signing in you agree to the <a href="/terms">Terms of Service</a> and <a href="/privacy">Privacy Policy</a>.
           </div>

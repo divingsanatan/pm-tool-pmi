@@ -9,8 +9,8 @@ import { canManageMembers } from '../lib/access';
 // Which stakeholder the signed-in person is, per project. Found through the directory email (my_people, migration 0012);
 // otherwise the person picks themselves once, kept in this browser.
 let linked = null; // { [projectId]: personId }, fetched once per page load
-async function fetchLinked() {
-  if (linked || !supabase) return linked || {};
+async function fetchLinked(online) {
+  if (linked || !supabase || !online) return linked || {}; // local mode and the demo never ask Supabase
   try {
     const r = await supabase.rpc('my_people');
     linked = {};
@@ -27,7 +27,7 @@ const writePick = (pid, v) => { try { if (v) localStorage.setItem(pickKey(pid), 
 const PACE = { good: ['On pace', 'var(--good)'], warn: ['A little behind', 'var(--warn)'], bad: ['Behind', 'var(--bad)'] };
 
 export default function MyWork() {
-  const { S, setNav, role } = useStore();
+  const { S, setNav, role, cloud } = useStore();
   const manager = canManageMembers(role); // Admins and PMs may look at anyone's work, including people who never sign in
   const [auto, setAuto] = useState(() => (linked ? linked[S.id] || '' : ''));
   const [pick, setPick] = useState(() => readPick(S.id));
@@ -36,7 +36,7 @@ export default function MyWork() {
     let off = false;
     setPick(readPick(S.id));
     setViewAs('');
-    fetchLinked().then((m) => { if (!off) setAuto(m[S.id] || ''); });
+    fetchLinked(!!cloud).then((m) => { if (!off) setAuto(m[S.id] || ''); });
     return () => { off = true; };
   }, [S.id]);
 

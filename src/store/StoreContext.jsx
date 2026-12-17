@@ -10,19 +10,20 @@ import { fetchCloudLight } from '../lib/cloudLight';
 import { mergeProject } from '../lib/merge';
 import { NO_ACCESS, canEdit, roleOf } from '../lib/access';
 import { CloudImport, Splash } from '../components/CloudScreens';
+import { DEMO_KEY } from '../lib/gate';
 
 export const KEY = 'sprint-control-v3';
 const OLD_KEY = 'sprint-control-v2';
 
 // What this browser has saved, or null. Never falls back to sample data.
-function loadLocal() {
+function loadLocal(key = KEY) {
   try {
-    const j = localStorage.getItem(KEY);
+    const j = localStorage.getItem(key);
     if (j) {
       const o = JSON.parse(j);
       if (isV3(o)) return toWorkspace(o);
     }
-    const old = localStorage.getItem(OLD_KEY); // data saved by the earlier single-file version
+    const old = key === KEY ? localStorage.getItem(OLD_KEY) : null; // data saved by the earlier single-file version
     if (old) {
       const w = toWorkspace(JSON.parse(old));
       if (w) return w;
@@ -32,7 +33,7 @@ function loadLocal() {
   }
   return null;
 }
-const load = () => loadLocal() || toWorkspace(seedWorkspace());
+const load = (key) => loadLocal(key) || toWorkspace(seedWorkspace());
 
 // Whatever this person may not change is put back: a Viewer's edits, projects created or deleted by someone who is not an Admin.
 function lockDown(prev, next, acc) {
@@ -48,10 +49,12 @@ const Ctx = createContext(null);
 
 // cloud = { userId, email, signOut } when signed in to Supabase, otherwise undefined (saves to this browser only).
 // In cloud mode this browser's saved copy is deliberately left untouched, so it stays a backup.
-export function StoreProvider({ children, cloud }) {
+// demo = { exit } for the demo opened from the home page: local mode with sample data under its own storage key (lib/gate.js).
+export function StoreProvider({ children, cloud, demo }) {
   const isCloud = !!cloud;
   const userId = cloud ? cloud.userId : null;
-  const [W, setW] = useState(() => (isCloud ? toWorkspace(seedWorkspace()) : load()));
+  const storeKey = demo ? DEMO_KEY : KEY;
+  const [W, setW] = useState(() => (isCloud ? toWorkspace(seedWorkspace()) : load(storeKey)));
   const [saved, setSaved] = useState('');
   const [status, setStatus] = useState(isCloud ? 'loading' : 'ready'); // loading | import | error | ready
   const [problem, setProblem] = useState('');
@@ -168,7 +171,7 @@ export function StoreProvider({ children, cloud }) {
     if (status !== 'ready') return undefined;
     if (!isCloud) {
       try {
-        localStorage.setItem(KEY, JSON.stringify(W));
+        localStorage.setItem(storeKey, JSON.stringify(W));
         setSaved('Saved in this browser');
       } catch (e) {
         setSaved('Not saved (storage blocked)');
@@ -180,7 +183,7 @@ export function StoreProvider({ children, cloud }) {
     clearTimeout(timer.current);
     timer.current = setTimeout(flush, 800);
     return () => clearTimeout(timer.current);
-  }, [W, status, isCloud, flush]);
+  }, [W, status, isCloud, flush, storeKey]);
 
   // Live sync: every device sees changes made on another one. Supabase Realtime announces a change to a project row (and a
   // 20 s check backs it up in case a connection drops). When another device has saved a newer revision and this device has
@@ -370,7 +373,7 @@ export function StoreProvider({ children, cloud }) {
   const S = curOf(W);
   const role = isCloud ? roleOf(access, S.id) || 'viewer' : 'admin';
   return (
-    <Ctx.Provider value={{ W, S, nav: W.nav, saved, role, access, cloud: cloud ? { email: cloud.email, userId, signOut: cloud.signOut } : null, update, updateW, setNav, replace, setField, track }}>
+    <Ctx.Provider value={{ W, S, nav: W.nav, saved, role, access, cloud: cloud ? { email: cloud.email, userId, signOut: cloud.signOut } : null, demo: demo || null, update, updateW, setNav, replace, setField, track }}>
       {children}
       {conflict && (
         <div role="alert" style={{ position: 'fixed', left: 0, right: 0, bottom: 0, zIndex: 50, padding: '12px 16px', background: 'var(--bad-bg)', color: 'var(--bad)', display: 'flex', gap: 12, alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap', borderTop: '1px solid var(--bad)' }}>
