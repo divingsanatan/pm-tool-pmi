@@ -5,6 +5,7 @@ import { useStore } from './store/StoreContext';
 import SprintView from './tabs/SprintView';
 import OutsideBanner from './components/OutsideBanner';
 import MobileNav from './components/MobileNav';
+import DemoBar from './components/DemoBar';
 import Logo from './components/Logo';
 import { tabAllowed } from './lib/access';
 
@@ -37,6 +38,7 @@ export default function App() {
           <Logo className="mbar-logo" />
           <b>{S.meta.name}</b>
         </div>
+        <DemoBar />
         <Suspense fallback={<Loading />}>
         {nav.view === 'draft' ? (
           <div className="wrap" key={S.id + ':draft:' + nav.draftId}>

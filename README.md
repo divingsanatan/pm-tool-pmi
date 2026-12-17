@@ -25,6 +25,7 @@ Copy `.env.example` to `.env.local` and fill in:
 | --- | --- |
 | `VITE_SUPABASE_URL` | The Supabase project URL |
 | `VITE_SUPABASE_PUBLISHABLE_KEY` | The Supabase publishable (anon) key |
+| `VITE_INVITE_ONLY` | Optional. Leave unset (invite-only, the default). Set to `false` to let any Google account in (see Sign-in below) |
 
 Only the publishable key belongs in the browser. Never put a `service_role` or secret key in these variables or in the repository. `.env*` files are git-ignored.
 
@@ -38,6 +39,8 @@ Only the publishable key belongs in the browser. Never put a `service_role` or s
 ## Sign-in, roles and access
 
 - **Sign-in is Google only** (`src/components/CloudGate.jsx`). Signed-out visitors see a public home page (`src/components/CloudScreens.jsx`, `src/landing.css`) with links to the Privacy Policy and Terms (`public/privacy.html`, `public/terms.html`). There is no email and password form.
+- **Invite-only** (`src/lib/gate.js`, on by default): after Google sign-in, someone who is not an Admin and has no login on any project (no grant in the Stakeholders **Login** column or the Stakeholder directory, and no pending invitation) is signed out at once and the home page tells them to ask the admin for an invite. Being listed in the directory without a login does not count. The database enforces the same rule on its own: an uninvited account reads nothing and can save nothing (0009, 0010, 0013). To open the app to the public later, set `VITE_INVITE_ONLY=false` in Vercel and redeploy.
+- **Try the demo:** the home page has a **Try the demo** button. It opens the app in local mode with sample data saved only in this browser (its own storage key, so it never mixes with real work) and sends nothing to Supabase. A bar on every screen offers **Start over** and **Exit demo**.
 - **Roles** (`src/lib/access.js`): **Admin** for the whole app; per project **Project Manager**, **Team member** or **Viewer**.
   - Admin and Project Manager: everything in the project, including Budget, Change control and Stakeholders.
   - Team member: edits work items, RACI and RAID, and can download and import work items as CSV. Does not see Budget, Change control, settings, rates or budget-based figures.
@@ -105,6 +108,7 @@ Migrations live in `supabase/migrations/`. Several were run by hand in the Supab
 | 0010_protect_budget_data | Budget data hidden from members and viewers by the database; saves through `save_project()` |
 | 0011_protect_budget_data_keep_nulls | Fix to 0010 so protected data is restored exactly |
 | 0012_my_people | Returns the signed-in person's own stakeholder in each project (for My work) |
+| 0013_invite_only_access | Uninvited accounts can do nothing: fixes `grant_access()` letting anyone grant logins, `workspaces` rows only for people with access (`has_app_access()`), drops unused table privileges |
 
 On the first sign-in with an empty cloud the app offers to import the work saved in this browser or start with sample data.
 
