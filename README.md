@@ -10,7 +10,8 @@ Sprint Control (public name **Sprint Control by Diving Sanatan**) is a project m
 ```bash
 npm install
 npm run dev      # http://localhost:5173
-npm test         # node --test tests/*.test.mjs (merge, dependency gate, WIP limits)
+npm test         # node --test tests/*.test.mjs (merge, dependency gate, WIP limits, reports, AI connector tools)
+npm run build:mcp # rebuild the AI connector's tools bundle after changing src/lib/insightsTools.js or the report code
 npm run build    # production build in dist/
 npm run preview  # serve the build locally
 ```
@@ -34,7 +35,7 @@ Only the publishable key belongs in the browser. Never put a `service_role` or s
 - Build command `npm run build`, output folder `dist`. Pushes to `main` deploy to production.
 - Set both variables above in Vercel for **Production** and **Preview**. A deployment without them runs in local mode (no sign-in).
 - In Supabase (Authentication > URL configuration) add the production URL and the Vercel preview URL pattern as redirect URLs, or Google sign-in will return to the wrong place.
-- `vercel.json` rewrites `/privacy` and `/terms` to the static pages in `public/`. Do not switch to `cleanUrls`: it redirects `.html` files and breaks the Google Search Console file `public/googlec686e92fadae9380.html`, which must stay.
+- `vercel.json` rewrites `/privacy` and `/terms` to the static pages in `public/`, and `/oauth/consent` (the AI connector's sign-in page) to the app. Do not switch to `cleanUrls`: it redirects `.html` files and breaks the Google Search Console file `public/googlec686e92fadae9380.html`, which must stay.
 
 ## Sign-in, roles and access
 
@@ -48,6 +49,19 @@ Only the publishable key belongs in the browser. Never put a `service_role` or s
 - **Enforced by the database**, not just hidden on screen: members and viewers load projects through `load_projects()`, which strips budget data, and every save goes through `save_project()`, which puts the protected parts back (migrations 0010 / 0011). Nobody can change a project's owner (0009).
 - **Giving logins:** in the **Stakeholders** tab, the **Login** column (next to Name) invites a stakeholder by email. Admins can grant Project Manager, Team member or Viewer; Project Managers can grant Team member or Viewer. The invitation takes effect on the person's first Google sign-in. Admins also have a Stakeholder directory shared across projects.
 - **My work and View as:** the Dashboard has a **My work** card with the signed-in person's own items and hours (never money). Admins and Project Managers can use **View as** to see any stakeholder's progress.
+
+## AI insights connector (read-only)
+
+Admins, Project Managers and Team members can connect their own AI app (Claude, ChatGPT, Cursor or any client that supports remote MCP servers) and ask questions such as "what is overdue in Sprint 4?" or "who is overloaded?". The connector **only reads**; it cannot change, invite or upload anything.
+
+- **Address to add in the AI app:** `https://jgebvyphxkvgtrcwhlup.supabase.co/functions/v1/insights-mcp`. The AI app opens a Sprint Control page (`/oauth/consent`, `src/components/OAuthConsent.jsx`) where the person signs in with Google and chooses **Allow read-only access** or **Deny**.
+- **Tools** (`src/lib/insightsTools.js`, all marked read-only): `list_projects`, `project_status`, `sprint_status`, `overdue_work`, `blockers`, `workload`, `risks`, `budget` and `my_work`. The figures come from the same report model as the Report button (`report.js`) and the My work card, so the AI sees the numbers the app shows.
+- **Who gets what:** each person sees only their own projects, with their own role. Team members get no money figures, no SPI or CPI, and the `budget` tool refuses them (the database already strips budget data for them). Projects where the person is only a Viewer are left out. **Viewers and uninvited accounts are refused** in three places: the consent page denies the request, the connector refuses every tool, and the database refuses any request made with a connector sign-in (0014).
+- **Read-only by the database:** an AI sign-in carries a `client_id` claim. Migration 0014 makes PostgREST check every request first: with a `client_id`, only GET and HEAD are allowed (run in a read-only transaction), so no save, invitation, directory change or GraphQL mutation can go through, and attachments cannot be added, changed or removed. The app's own sign-ins have no `client_id` and are not affected.
+- **Load:** nothing runs until someone asks their AI a question. Each tool call is one Edge Function run that verifies the sign-in and makes two or three small read requests (the person's role and their projects); there is no background work, and Vercel is not involved apart from serving the consent page. Free plan limits (500,000 function runs a month) are far above a small team's use.
+- **Code:** `supabase/functions/insights-mcp/index.ts` (MCP over Streamable HTTP, JSON responses, OAuth protected resource metadata) imports `tools.bundle.js`, which `npm run build:mcp` generates from `src/lib/insightsTools.js`. Rebuild and redeploy it after changing the report code or the tools.
+- **Setup once (Supabase dashboard):** Authentication > OAuth Server: enable it, set the authorization path to `/oauth/consent`, and allow dynamic client registration (AI apps register themselves). Authentication > URL Configuration: the Site URL is the production app URL and `https://pm-tool-pmi.vercel.app/**` is an allowed redirect URL. Apply migration 0014, then deploy the function without the gateway JWT check (it checks sign-ins itself and must answer the AI app's first unauthenticated request): `supabase functions deploy insights-mcp --no-verify-jwt`.
+- **Turning it off:** delete or undeploy the function and switch off the OAuth Server. People can also remove the connector from their AI app at any time.
 
 ## What the app does
 
@@ -109,16 +123,19 @@ Migrations live in `supabase/migrations/`. Several were run by hand in the Supab
 | 0011_protect_budget_data_keep_nulls | Fix to 0010 so protected data is restored exactly |
 | 0012_my_people | Returns the signed-in person's own stakeholder in each project (for My work) |
 | 0013_invite_only_access | Uninvited accounts can do nothing: fixes `grant_access()` letting anyone grant logins, `workspaces` rows only for people with access (`has_app_access()`), drops unused table privileges |
+| 0014_ai_connector_read_only | AI connector sign-ins (tokens with a `client_id`) can only read, and only for Admins, Project Managers and Team members: a PostgREST pre-request check (`connector_request_guard()`) plus restrictive attachment policies. The app's own sign-ins are unchanged |
 
 On the first sign-in with an empty cloud the app offers to import the work saved in this browser or start with sample data.
 
 A new migration goes in this folder with the next number and must be applied to the live project before the code that needs it is deployed.
 
-**Free plan note:** the Supabase project is on the Free plan: no automatic backups, and it pauses after 7 days without activity.
+**Free plan note:** the Supabase project is on the Free plan: no automatic backups from Supabase, and it pauses after 7 days without activity.
+
+**Backups:** a weekly GitHub Action in the private repo `divingsanatan/pm-tool-pmi-backups` exports the data every Monday 02:00 India time (Sunday 20:30 UTC) and keeps the last 8 weeks: the whole `public` schema (`public.sql.gz`), each project as its own JSON file, the list of accounts (no passwords) and the attachments. It only reads. Its `RESTORE.md` explains how to bring back one project or rebuild everything in a new Supabase project. It needs the `SUPABASE_DB_URL` secret (Session pooler connection string) in that repo.
 
 ## Known limits
 
-- Not built: calendar and mind map views, comments, notifications, time tracking, integrations, chat.
+- Not built: calendar and mind map views, comments, notifications, time tracking, integrations (other than the read-only AI connector), chat.
 - Data is stored per browser in local mode; sharing and roles need the Supabase settings.
 - `seed.js` holds the sample workspace used by "Reset to sample data".
 
@@ -181,6 +198,8 @@ src/
   tabs/                    SprintView, Board, BacklogView, DraftSprint, Dashboard, Stakeholders, Budget, Raci, Raid, Change, Timeline, Activity
 public/                    favicons, privacy.html, terms.html, Search Console file
 supabase/migrations/       database changes (see the table above)
+supabase/functions/        insights-mcp: the read-only AI connector (index.ts + generated tools.bundle.js)
+scripts/                   build-insights-mcp.mjs (npm run build:mcp)
 tests/                     node:test files run by npm test
 ```
 
